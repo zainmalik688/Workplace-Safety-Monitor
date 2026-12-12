@@ -99,12 +99,12 @@ It does this in four steps:
 | Worker–PPE association | ✅ | `src/wsm/association.py`: head and torso bands, overlap share, each item given to at most one worker; 6 unit tests |
 | Per-worker decision rules | ✅ | `src/wsm/decision.py`: visible frames only, present / missing / unsure shares, green / red / orange, live colour over the last frames; 8 unit tests |
 | Data plan and Site Video Set format | 🟡 | Sources, licences, split rules and the clip list template are written; no clips collected or annotated yet |
-| Dataset download and label conversion | ⬜ | SH17 + Hard Hat Workers → one label set: `worker`, `helmet`, `vest` |
-| Faster R-CNN training | ⬜ | Fine-tuned on Google Colab (free GPU) |
+| Dataset download and label conversion | 🟡 | `scripts/prepare_sh17.py` + `src/wsm/labels.py`: SH17 (from Kaggle) → COCO with `worker`, `helmet`, `vest`, images shrunk to 1,333 px; 4 unit tests. Not yet run on the full 14 GB dataset |
+| Faster R-CNN training | 🟡 | `src/wsm/train.py` + `notebooks/01_train_detector.ipynb`: resumable training, per-epoch COCO mAP, best model kept; a 1-epoch run on a tiny generated dataset works on CPU. Not yet trained on SH17 |
 | Site Video Set annotation | ⬜ | 25–30 clips in CVAT track mode |
-| ByteTrack integration | ⬜ | Tracks worker boxes only |
-| Video pipeline (end to end) | ⬜ | Frame sampling → detection → tracking → association → decision |
-| Streamlit website | ⬜ | Upload a video, view the annotated result, timeline and summary |
+| ByteTrack integration | ✅ | `src/wsm/tracker.py`: Roboflow `trackers` ByteTrack on worker boxes only, low-score workers kept for its second matching round; covered by the end-to-end video test |
+| Video pipeline (end to end) | ✅ | `src/wsm/pipeline.py`: 5 fps sampling → detection → tracking → association → decision → missing-time spans and an annotated H.264 video; 5 unit tests plus a full run on a generated video with a stand-in detector |
+| Streamlit website | 🟡 | `web/streamlit_app.py`: upload, progress bar, annotated video, per-worker table, timeline; the uploaded file is deleted after analysis. Needs trained weights to analyse real videos |
 | Evaluation | ⬜ | Detection, tracking and per-worker metrics; frame-level vs track-level comparison |
 
 ---
@@ -145,8 +145,9 @@ flowchart LR
     classDef done fill:#16a34a,stroke:#14532d,color:#ffffff
     classDef partial fill:#f59e0b,stroke:#92400e,color:#111111
     classDef planned fill:#475569,stroke:#1e293b,color:#ffffff
-    class ASC,DEC,CFG done
-    class UP,VIEW,TL,SUM,SAMP,DET,TRK,W planned
+    class ASC,DEC,CFG,SAMP,TRK done
+    class UP,VIEW,TL,SUM,DET partial
+    class W planned
 ```
 
 <sub>🟩 implemented · 🟧 partial · ⬛ planned</sub>
@@ -162,7 +163,6 @@ flowchart TB
     subgraph TRAIN["🧪 Training on Google Colab (free GPU)"]
         direction TB
         SH["SH17<br/>8,099 images · 17 classes"]
-        HH["Hard Hat Workers<br/>7,035 images"]
         MAP["Map labels to 3 classes<br/>worker · helmet · vest"]
         BASE["Faster R-CNN ResNet-50-FPN<br/>COCO pre-trained (Torchvision)"]
         HEAD["Replace the box predictor<br/>4 outputs: background + 3 classes"]
@@ -171,14 +171,15 @@ flowchart TB
         VAL["Pick the checkpoint and score threshold<br/>on validation clips only"]
         OUTW["Trained weights<br/>saved to Drive and released"]
         SH --> MAP
-        HH --> MAP
         MAP --> FT1
         BASE --> HEAD --> FT1 --> FT2 --> VAL --> OUTW
     end
 
     classDef planned fill:#475569,stroke:#1e293b,color:#ffffff
     classDef rule fill:#7c3aed,stroke:#4c1d95,color:#ffffff
-    class SH,HH,MAP,BASE,HEAD,FT1,FT2,OUTW planned
+    classDef partial fill:#f59e0b,stroke:#92400e,color:#111111
+    class SH,FT2,OUTW planned
+    class MAP,BASE,HEAD,FT1 partial
     class VAL rule
 ```
 
@@ -210,7 +211,7 @@ flowchart LR
 ```
 
 - **Why ByteTrack:** its second matching round keeps **partly hidden workers** (low detection scores) on their track instead of dropping them, which is common on sites with scaffolding and machinery.
-- **No training needed:** it works on the detector's boxes directly (Roboflow `supervision`, MIT licence).
+- **No training needed:** it works on the detector's boxes directly (Roboflow `trackers` package, Apache 2.0 licence).
 - Only **worker** boxes are tracked. Helmets and vests are linked to workers frame by frame.
 
 ---
@@ -343,7 +344,7 @@ sequenceDiagram
 | Dataset | Used for | Size | Classes used | Licence |
 |---|---|---|---|---|
 | [SH17](https://github.com/ahmadmughees/SH17dataset) | Main detector training | 8,099 images · 75,994 objects · 17 classes | Person, Head, Helmet, Safety-vest | CC BY-NC-SA 4.0 |
-| [Hard Hat Workers](https://public.roboflow.com/object-detection/hard-hat-workers) | Extra helmet and head examples | 7,035 images | helmet, head, person | Public domain |
+| [Hard Hat Workers](https://public.roboflow.com/object-detection/hard-hat-workers) | Optional, **not used yet**: many people in it have no `person` box, which would teach the detector to ignore workers | 7,035 images | helmet, head, person | Public domain |
 | **Site Video Set** (built in this project) | Video fine-tuning, threshold tuning and testing | 25–30 clips · 10–40 s each · 5 fps · about 2,000–3,000 frames | worker (with track ID), helmet, vest | Annotations: CC BY 4.0 |
 
 > [!NOTE]
@@ -439,17 +440,31 @@ workplace-safety-monitor/
 │   ├── __init__.py                  ✅
 │   ├── association.py               ✅ head and torso bands, overlap share, one item per worker
 │   ├── decision.py                  ✅ visible frames, present / missing shares, green / red / orange, live colour
-│   ├── detector                     ⬜ Faster R-CNN loading and inference
-│   ├── tracker                      ⬜ ByteTrack wrapper (worker boxes only)
-│   └── pipeline                     ⬜ video → frames → detect → track → associate → decide
+│   ├── config.py                    ✅ loads configs/default.yaml
+│   ├── labels.py                    ✅ SH17 classes → worker, helmet, vest
+│   ├── detector.py                  ✅ Faster R-CNN with a 4-class head; load weights; detect on a frame
+│   ├── tracker.py                   ✅ ByteTrack wrapper (worker boxes only)
+│   ├── pipeline.py                  ✅ video → frames → detect → track → associate → decide → annotated video
+│   └── train.py                     🟡 resumable training + COCO evaluation (not yet run on SH17)
 │
 ├── 🧪 tests/
 │   ├── test_association.py          ✅ 6 tests
-│   └── test_decision.py             ✅ 8 tests
+│   ├── test_decision.py             ✅ 8 tests
+│   ├── test_labels.py               ✅ 4 tests
+│   ├── test_pipeline.py             ✅ 5 tests
+│   └── test_video.py                ✅ whole pipeline on a generated video
 │
-├── 📓 notebooks/                    ⬜ Colab: train detector · fine-tune on video · evaluate
-├── 🛠️ scripts/                      ⬜ download data · convert labels · extract frames · evaluate
-├── 🌐 web/                          ⬜ Streamlit website: upload, annotated video, timeline, summary
+├── 📓 notebooks/
+│   └── 01_train_detector.ipynb      ✅ Colab: download SH17, prepare, smoke test, train, save detector.pt
+│                                    ⬜ 02 fine-tune on video · 03 evaluate
+├── 🛠️ scripts/
+│   ├── prepare_sh17.py              ✅ SH17 → COCO (worker, helmet, vest)
+│   ├── train_detector.py            ✅ training from the command line
+│   └── analyse_video.py             ✅ one video → annotated.mp4 + result.json
+│                                    ⬜ extract frames · evaluate
+├── 🌐 web/
+│   └── streamlit_app.py             🟡 website: upload, annotated video, per-worker table, timeline (needs trained weights)
+├── ⚖️ weights/                       ⬜ detector.pt goes here (not committed)
 ├── 📚 docs/
 │   └── proposal.pdf                 ✅ revised video-based proposal
 │
@@ -467,7 +482,7 @@ workplace-safety-monitor/
 | Layer | Technology | Why |
 |---|---|---|
 | Detection | PyTorch · Torchvision Faster R-CNN (ResNet-50-FPN) | Strong on small objects; COCO pre-trained weights |
-| Tracking | ByteTrack via Roboflow `supervision` | Keeps partly hidden workers; no training needed |
+| Tracking | ByteTrack via Roboflow `trackers` (Apache 2.0) | Keeps partly hidden workers; no training needed |
 | Video | OpenCV | Read, sample and write annotated frames |
 | Annotation | CVAT (track mode) | Boxes with track IDs; MOT and COCO export |
 | Evaluation | `pycocotools` (detection) · TrackEval (HOTA, MOTA, IDF1) | Standard, comparable metrics |
@@ -513,15 +528,23 @@ pip install -r requirements.txt    # install PyTorch for your machine first: pyt
 pytest
 ```
 
-### Run the website (⬜ after Phase 6)
+### Run the website
 
 ```bash
 streamlit run web/streamlit_app.py     # then open http://localhost:8501
 ```
 
-### Train on Colab (⬜ after Phase 2)
+The website needs trained weights at `weights/detector.pt` (from the Colab notebook below). Without them it opens but asks for the file.
 
-Open a notebook from `notebooks/`, select **Runtime → Change runtime type → GPU**, and run all cells. The notebook clones this repository and uses the same `src/wsm` code.
+### Analyse a video from the command line
+
+```bash
+python scripts/analyse_video.py --video site.mp4 --weights weights/detector.pt --out outputs/site
+```
+
+### Train on Colab
+
+Open [`notebooks/01_train_detector.ipynb`](notebooks/01_train_detector.ipynb) in Colab (**File → Open notebook → GitHub**), select **Runtime → Change runtime type → T4 GPU**, and run all cells. It downloads SH17, trains Faster R-CNN, and saves `detector.pt` to your Google Drive (`MyDrive/wsm/weights/`). If Colab disconnects, run all cells again: training resumes.
 
 ---
 
@@ -530,21 +553,21 @@ Open a notebook from `notebooks/`, select **Runtime → Change runtime type → 
 ```mermaid
 flowchart LR
     P1["🟡 Phase 1 · weeks 1–2<br/>Data setup<br/>downloads · label mapping"]
-    P2["⬜ Phase 2 · weeks 3–5<br/>Detector training<br/>Faster R-CNN on Colab"]
+    P2["🟡 Phase 2 · weeks 3–5<br/>Detector training<br/>Faster R-CNN on Colab"]
     P3["⬜ Phase 3 · weeks 6–7<br/>Site Video Set<br/>collect · annotate in CVAT"]
     P4["🟡 Phase 4 · weeks 8–9<br/>Tracking + association<br/>ByteTrack · head and torso bands"]
     P5["🟡 Phase 5 · weeks 10–11<br/>Temporal decision<br/>per-worker rules · tuning"]
-    P6["⬜ Phase 6 · weeks 12–13<br/>Evaluation + website<br/>metrics · Streamlit"]
+    P6["🟡 Phase 6 · weeks 12–13<br/>Evaluation + website<br/>metrics · Streamlit"]
     P7["⬜ Phase 7 · week 14<br/>Report + demo"]
     P1 --> P2 --> P3 --> P4 --> P5 --> P6 --> P7
 
     classDef partial fill:#f59e0b,stroke:#92400e,color:#111111
     classDef planned fill:#475569,stroke:#1e293b,color:#ffffff
-    class P1,P4,P5 partial
-    class P2,P3,P6,P7 planned
+    class P1,P2,P4,P5,P6 partial
+    class P3,P7 planned
 ```
 
-Phases 4 and 5 are 🟡 because their core logic (association and decision rules) is already written and tested; ByteTrack integration and threshold tuning remain. Each phase ends with a working, tested part of the system.
+Phases 1, 2, 4, 5 and 6 are 🟡: their code is written and tested, but SH17 has not been downloaded and trained on yet, the thresholds are not tuned on video, and the evaluation has not run. Phase 3 (the Site Video Set) needs the clips to be collected and annotated. Each phase ends with a working, tested part of the system.
 
 ---
 
@@ -561,7 +584,7 @@ Phases 4 and 5 are 🟡 because their core logic (association and decision rules
 
 Thresholds are tuned on **validation clips only**; test clips are used **once**, at the end. Results will be reported as obtained.
 
-**Results so far:** the association and decision rules pass 14 unit tests. No model has been trained and no metric has been measured yet.
+**Results so far:** 23 unit tests plus an end-to-end video test pass (with a stand-in detector). No model has been trained on SH17 and no metric has been measured yet.
 
 ---
 
@@ -575,7 +598,7 @@ The whole project is open: code, annotations, trained models and documentation.
 | Site Video Set annotations | CC BY 4.0 |
 | Site Video Set clips | Each clip's own free licence (recorded in `data/site_video_set/clips.csv`) |
 | Trained weights (trained on SH17) | CC BY-NC-SA 4.0, following SH17's licence |
-| SH17 · Hard Hat Workers | Their own licences; downloaded from the official sources by `scripts/` |
+| SH17 · Hard Hat Workers | Their own licences; downloaded from the official sources (SH17 by the Colab notebook) |
 
 Third-party datasets are downloaded rather than copied into this repository, because they are several gigabytes (GitHub's limit is 100 MB per file) and their licences require attribution.
 
