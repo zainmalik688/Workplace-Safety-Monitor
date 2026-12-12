@@ -124,12 +124,14 @@ def draw(frame, tracked, colours, helmets, vests):
     return image
 
 
-def analyse_video(video_path, detect, config, output_path=None, progress=None, make_tracker=None):
+def analyse_video(video_path, detect, config, output_path=None, progress=None, make_tracker=None,
+                  include_tracks=False):
     """Analyse one video file.
 
     detect(frame) -> list of (label, score, box); see wsm.detector.make_detector.
     output_path: where to write the annotated video (H.264 .mp4), or None.
     progress(fraction): optional callback, e.g. for a progress bar.
+    include_tracks: also return every track frame by frame (for evaluation).
     """
     import cv2
 
@@ -166,13 +168,16 @@ def analyse_video(video_path, detect, config, output_path=None, progress=None, m
                 tracked = tracker.update(workers)
                 colours = {}
                 for track_id, state in frame_states(tracked, helmets, vests, config).items():
-                    track = tracks.setdefault(track_id, {"times": [], "frames": []})
+                    track = tracks.setdefault(track_id, {"times": [], "frames": [], "frame_ids": [], "boxes": [], "live": []})
                     track["times"].append(time_s)
                     track["frames"].append(state)
                     colours[track_id] = live_colour(
                         track["frames"], rules["live_window_frames"],
                         rules["min_visible_frames"], rules["present_share"], rules["missing_share"],
                     )
+                    track["frame_ids"].append(index)
+                    track["boxes"].append(tracked[track_id][0])
+                    track["live"].append(colours[track_id])
                 if writer is not None:
                     writer.append_data(draw(frame, tracked, colours, helmets, vests))
                 if progress is not None and total:
@@ -183,8 +188,12 @@ def analyse_video(video_path, detect, config, output_path=None, progress=None, m
         if writer is not None:
             writer.close()
 
-    return {
+    result = {
         "duration_s": round(index / video_fps, 2),
         "sampled_fps": round(sample_fps, 2),
+        "frame_step": step,
         "workers": summarise(tracks, config),
     }
+    if include_tracks:
+        result["tracks"] = tracks
+    return result
