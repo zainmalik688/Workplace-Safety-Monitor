@@ -1,20 +1,23 @@
 # Install PyTorch for your machine first (GPU or CPU): https://pytorch.org/get-started/locally/
+# Google Colab already has torch and torchvision.
 torch>=2.2
 torchvision>=0.17
 
 # Video, tracking and data
 opencv-python>=4.9
-supervision>=0.20
+imageio>=2.34
+imageio-ffmpeg>=0.5          # writes browser-playable H.264 video
+trackers>=2.7                # ByteTrack (Roboflow, Apache 2.0); installs supervision too
 numpy>=1.26
-pandas>=2.1
+pillow>=10.0
 pyyaml>=6.0
-tqdm>=4.66
+kagglehub>=0.3               # downloads SH17 from Kaggle
 
 # Evaluation
 pycocotools>=2.0.7
 matplotlib>=3.8
 
-# Interface
+# Website
 streamlit>=1.32
 
 # Tests
