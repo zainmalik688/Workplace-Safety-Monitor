@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this project, please cite it as below."
+title: "Workplace Safety Monitor: A Video-Based Computer Vision System for Tracking Workers and PPE Compliance"
+authors:
+  - family-names: "Ul Abidin"
+    given-names: "Muhammad Zain"
+    affiliation: "Bahria University Islamabad"
+license: MIT
+repository-code: "https://github.com/zainmalik688/workplace-safety-monitor"
+keywords:
+  - computer vision
+  - object detection
+  - multi-object tracking
+  - Faster R-CNN
+  - ByteTrack
+  - PPE detection
+  - construction safety
