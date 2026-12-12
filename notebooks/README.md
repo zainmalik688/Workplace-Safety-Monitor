@@ -5,9 +5,8 @@ Training and evaluation run on Google Colab (free GPU). Each notebook clones thi
 | Notebook | Phase | Status | Purpose |
 | --- | --- | :---: | --- |
 | [`01_train_detector.ipynb`](01_train_detector.ipynb) | 2 | ✅ | Download SH17, prepare it, smoke test, train Faster R-CNN, save `detector.pt` to Drive |
-| `02_finetune_on_video.ipynb` | 3 | ⬜ | Fine-tune on Site Video Set training clips |
-| `03_evaluate.ipynb` | 6 | ⬜ | Detection, tracking and per-worker evaluation |
+| [`02_finetune_and_evaluate.ipynb`](02_finetune_and_evaluate.ipynb) | 3, 5, 6 | ✅ | Convert the CVAT annotations, fine-tune on video, tune thresholds on validation clips, evaluate once on test clips |
 
 To open a notebook in Colab: go to [colab.research.google.com](https://colab.research.google.com), choose **GitHub**, search for `zainmalik688/workplace-safety-monitor` and pick the notebook.
 
-Trained weights are saved to Google Drive (`MyDrive/wsm/`) and published with each release, never committed to Git.
+Trained weights and results are saved to Google Drive (`MyDrive/wsm/`). Weights are published with each release, never committed to Git; the small result JSON files are copied into `results/` and committed.
