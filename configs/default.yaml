@@ -1,0 +1,31 @@
+# Default settings for the Workplace Safety Monitor.
+# Every threshold here is a provisional starting value.
+# Tune them on the validation clips only, never on the test clips.
+
+classes:            # label 0 is reserved for background
+  1: worker
+  2: helmet
+  3: vest
+
+video:
+  sample_fps: 5                 # frames per second sent to the detector
+
+detector:
+  model: fasterrcnn_resnet50_fpn
+  score_threshold: 0.5          # detections below this are ignored by association
+
+tracker:
+  name: bytetrack               # tracks worker boxes only
+
+association:
+  head_band: [0.0, 0.25]        # top 25% of a worker box = head region
+  torso_band: [0.20, 0.65]      # middle part of a worker box = torso region
+  helmet_min_overlap: 0.5       # share of the helmet box inside the head band
+  vest_min_overlap: 0.5         # share of the vest box inside the torso band
+  min_worker_height_px: 60      # smaller workers count as "not visible"
+
+decision:
+  min_visible_frames: 5         # fewer clearly visible frames -> orange
+  present_share: 0.70           # item associated in >= 70% of visible frames -> present
+  missing_share: 0.30           # item associated in <= 30% of visible frames -> potentially missing
+  live_window_frames: 10        # sliding window for the colour shown while the video plays
