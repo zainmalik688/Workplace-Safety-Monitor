@@ -12,7 +12,8 @@ video:
 
 detector:
   model: fasterrcnn_resnet50_fpn
-  score_threshold: 0.5          # detections below this are ignored by association
+  min_score: 0.1                # lowest score kept; low-score workers let ByteTrack follow partly hidden workers
+  score_threshold: 0.5          # helmets and vests below this are ignored; workers below it are "not clearly visible"
 
 tracker:
   name: bytetrack               # tracks worker boxes only
@@ -29,3 +30,4 @@ decision:
   present_share: 0.70           # item associated in >= 70% of visible frames -> present
   missing_share: 0.30           # item associated in <= 30% of visible frames -> potentially missing
   live_window_frames: 10        # sliding window for the colour shown while the video plays
+  span_max_gap_s: 2.0           # a missing span ends if the worker is not seen for longer than this
