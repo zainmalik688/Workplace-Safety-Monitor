@@ -15,6 +15,7 @@ kagglehub>=0.3               # downloads SH17 from Kaggle
 
 # Evaluation
 pycocotools>=2.0.7
+scipy>=1.11                  # Hungarian matching for tracking metrics
 matplotlib>=3.8
 
 # Website
