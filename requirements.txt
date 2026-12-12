@@ -1,0 +1,21 @@
+# Install PyTorch for your machine first (GPU or CPU): https://pytorch.org/get-started/locally/
+torch>=2.2
+torchvision>=0.17
+
+# Video, tracking and data
+opencv-python>=4.9
+supervision>=0.20
+numpy>=1.26
+pandas>=2.1
+pyyaml>=6.0
+tqdm>=4.66
+
+# Evaluation
+pycocotools>=2.0.7
+matplotlib>=3.8
+
+# Interface
+streamlit>=1.32
+
+# Tests
+pytest>=8.0
