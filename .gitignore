@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+*.egg-info/
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+
+# Downloaded datasets (fetched by scripts/, not committed: too large for GitHub)
+data/raw/
+data/processed/
+data/videos/
+
+# Model weights and outputs (published on GitHub Releases / Hugging Face instead)
+weights/
+runs/
+outputs/
+*.pt
+*.pth
+*.onnx
+
+# Video files (sample clips are hosted with the released dataset)
+*.mp4
+*.avi
+*.mov
+*.mkv
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
