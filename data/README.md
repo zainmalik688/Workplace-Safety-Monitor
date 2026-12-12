@@ -7,11 +7,22 @@ Third-party datasets are **downloaded from their official sources** rather than 
 
 | Dataset | Size | Classes used | Licence | Source |
 | --- | --- | --- | --- | --- |
-| SH17 | 8,099 images, 75,994 objects, 17 classes | Person, Head, Helmet, Safety-vest | CC BY-NC-SA 4.0 | [github.com/ahmadmughees/SH17dataset](https://github.com/ahmadmughees/SH17dataset) |
-| Hard Hat Workers | 7,035 images, 27,039 annotations | helmet, head, person | Public domain | [public.roboflow.com](https://public.roboflow.com/object-detection/hard-hat-workers) |
+| SH17 | 8,099 images, 75,994 objects, 17 classes | person (0), helmet (10), safety-vest (16) | CC BY-NC-SA 4.0 | [Kaggle](https://www.kaggle.com/datasets/mugheesahmad/sh17-dataset-for-ppe-detection) · [GitHub](https://github.com/ahmadmughees/SH17dataset) |
+| Hard Hat Workers (optional, not used yet) | 7,035 images | helmet, head, person | Public domain | [public.roboflow.com](https://public.roboflow.com/object-detection/hard-hat-workers) |
 | Site Video Set (this project) | about 25–30 clips, 10–40 s each, 5 fps | worker (with track ID), helmet, vest | Annotations: CC BY 4.0 | Released with this project |
 
-All class names are mapped to one label set: `worker`, `helmet`, `vest`.
+All class names are mapped to one label set: `worker`, `helmet`, `vest`. The SH17 class numbers come from `sh17.yaml` in the official SH17 repository (they differ from the order in its README).
+
+## Preparing SH17
+
+SH17 (about 14 GB) is downloaded on Google Colab by [`notebooks/01_train_detector.ipynb`](../notebooks/01_train_detector.ipynb) with `kagglehub`, then [`scripts/prepare_sh17.py`](../scripts/prepare_sh17.py):
+
+- keeps SH17's own split (`train_files.txt`, `val_files.txt`);
+- shrinks images to at most 1,333 px on the longest side (Faster R-CNN's own working size);
+- keeps only person, helmet and safety-vest, renamed worker, helmet, vest;
+- writes `images/`, `train.json` and `val.json` in COCO format.
+
+**Why Hard Hat Workers is not used in the first training run:** many people in its images have no `person` box. Training on it would teach the detector that unlabelled workers are background, which would hurt the `worker` class. It can be added later for the `helmet` class only.
 
 ## Site Video Set (created in this project)
 
