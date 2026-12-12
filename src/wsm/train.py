@@ -83,7 +83,9 @@ def evaluate(model, loader, json_path, device):
     return {"mAP": float(coco_eval.stats[0]), "mAP50": float(coco_eval.stats[1]), "per_class_AP": per_class}
 
 
-def train(data_dir, out_dir, epochs=12, batch_size=4, lr=0.01, workers=2, limit=None, pretrained=True):
+def train(data_dir, out_dir, epochs=12, batch_size=4, lr=0.01, workers=2, limit=None, pretrained=True,
+          init_weights=None):
+    """init_weights: start from an earlier best.pt (used to fine-tune on video frames)."""
     data_dir, out_dir = Path(data_dir), Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -94,7 +96,7 @@ def train(data_dir, out_dir, epochs=12, batch_size=4, lr=0.01, workers=2, limit=
     train_loader = torch.utils.data.DataLoader(train_set, batch_size, shuffle=True, num_workers=workers, collate_fn=collate)
     val_loader = torch.utils.data.DataLoader(val_set, 2, shuffle=False, num_workers=workers, collate_fn=collate)
 
-    model = build_model(pretrained=pretrained).to(device)
+    model = build_model(pretrained=pretrained and init_weights is None).to(device)
     params = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.SGD(params, lr=lr, momentum=0.9, weight_decay=1e-4)
     # Lower the learning rate 10x at 2/3 and 11/12 of training (standard schedule).
@@ -112,6 +114,9 @@ def train(data_dir, out_dir, epochs=12, batch_size=4, lr=0.01, workers=2, limit=
         scaler.load_state_dict(state["scaler"])
         start_epoch, best_map = state["epoch"] + 1, state["best_map"]
         print(f"resumed from epoch {start_epoch}")
+    elif init_weights:
+        model.load_state_dict(torch.load(init_weights, map_location=device, weights_only=True)["model"])
+        print(f"starting from {init_weights}")
 
     warmup_iters = min(500, len(train_loader) - 1)
     for epoch in range(start_epoch, epochs):

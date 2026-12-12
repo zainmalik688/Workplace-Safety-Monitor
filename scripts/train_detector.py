@@ -22,8 +22,9 @@ def main():
     parser.add_argument("--lr", type=float, default=0.01)
     parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("--limit", type=int, default=None, help="use only the first N images (quick test)")
+    parser.add_argument("--init", default=None, help="start from this best.pt (fine-tuning on video frames)")
     args = parser.parse_args()
-    train(args.data, args.out, args.epochs, args.batch_size, args.lr, args.workers, args.limit)
+    train(args.data, args.out, args.epochs, args.batch_size, args.lr, args.workers, args.limit, init_weights=args.init)
 
 
 if __name__ == "__main__":
