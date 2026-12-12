@@ -101,11 +101,11 @@ It does this in four steps:
 | Data plan and Site Video Set format | 🟡 | Sources, licences, split rules and the clip list template are written; no clips collected or annotated yet |
 | Dataset download and label conversion | 🟡 | `scripts/prepare_sh17.py` + `src/wsm/labels.py`: SH17 (from Kaggle) → COCO with `worker`, `helmet`, `vest`, images shrunk to 1,333 px; 4 unit tests. Not yet run on the full 14 GB dataset |
 | Faster R-CNN training | 🟡 | `src/wsm/train.py` + `notebooks/01_train_detector.ipynb`: resumable training, per-epoch COCO mAP, best model kept; a 1-epoch run on a tiny generated dataset works on CPU. Not yet trained on SH17 |
-| Site Video Set annotation | ⬜ | 25–30 clips in CVAT track mode |
+| Site Video Set annotation | 🟡 | Tools ready: step-by-step guide with the CVAT label setup ([`docs/ANNOTATION.md`](docs/ANNOTATION.md)) and `scripts/cvat_to_dataset.py` (CVAT export → sampled frames, COCO boxes and ground-truth tracks); 3 unit tests. No clips collected or annotated yet |
 | ByteTrack integration | ✅ | `src/wsm/tracker.py`: Roboflow `trackers` ByteTrack on worker boxes only, low-score workers kept for its second matching round; covered by the end-to-end video test |
 | Video pipeline (end to end) | ✅ | `src/wsm/pipeline.py`: 5 fps sampling → detection → tracking → association → decision → missing-time spans and an annotated H.264 video; 5 unit tests plus a full run on a generated video with a stand-in detector |
 | Streamlit website | 🟡 | `web/streamlit_app.py`: upload, progress bar, annotated video, per-worker table, timeline; the uploaded file is deleted after analysis. Needs trained weights to analyse real videos |
-| Evaluation | ⬜ | Detection, tracking and per-worker metrics; frame-level vs track-level comparison |
+| Evaluation | 🟡 | `src/wsm/evaluation.py` + `scripts/evaluate.py` + `notebooks/02_finetune_and_evaluate.ipynb`: detection mAP, MOTA, IDF1, ID switches, per-worker accuracy and violation precision/recall, frame-level vs track-level comparison, speed, and threshold tuning on validation clips only; 7 unit tests and a full run on generated clips. Not yet run on real clips |
 
 ---
 
@@ -445,28 +445,35 @@ workplace-safety-monitor/
 │   ├── detector.py                  ✅ Faster R-CNN with a 4-class head; load weights; detect on a frame
 │   ├── tracker.py                   ✅ ByteTrack wrapper (worker boxes only)
 │   ├── pipeline.py                  ✅ video → frames → detect → track → associate → decide → annotated video
-│   └── train.py                     🟡 resumable training + COCO evaluation (not yet run on SH17)
+│   ├── train.py                     🟡 resumable training + COCO evaluation (not yet run on SH17)
+│   ├── cvat.py                      ✅ reads CVAT for video 1.1 exports (tracks, occlusion, outcomes)
+│   └── evaluation.py                ✅ MOTA, IDF1, ID switches, per-worker scores, frame vs track
 │
 ├── 🧪 tests/
 │   ├── test_association.py          ✅ 6 tests
 │   ├── test_decision.py             ✅ 8 tests
 │   ├── test_labels.py               ✅ 4 tests
 │   ├── test_pipeline.py             ✅ 5 tests
-│   └── test_video.py                ✅ whole pipeline on a generated video
+│   ├── test_video.py                ✅ whole pipeline on a generated video
+│   ├── test_cvat.py                 ✅ 3 tests
+│   └── test_evaluation.py           ✅ 7 tests
 │
 ├── 📓 notebooks/
 │   └── 01_train_detector.ipynb      ✅ Colab: download SH17, prepare, smoke test, train, save detector.pt
-│                                    ⬜ 02 fine-tune on video · 03 evaluate
+│   └── 02_finetune_and_evaluate.ipynb ✅ Colab: convert annotations, fine-tune on video, tune on val, test once
 ├── 🛠️ scripts/
 │   ├── prepare_sh17.py              ✅ SH17 → COCO (worker, helmet, vest)
 │   ├── train_detector.py            ✅ training from the command line
-│   └── analyse_video.py             ✅ one video → annotated.mp4 + result.json
-│                                    ⬜ extract frames · evaluate
+│   ├── analyse_video.py             ✅ one video → annotated.mp4 + result.json
+│   ├── cvat_to_dataset.py           ✅ CVAT exports → frames, COCO boxes, ground truth
+│   └── evaluate.py                  ✅ all metrics + threshold tuning → results/evaluation_<split>.json
 ├── 🌐 web/
 │   └── streamlit_app.py             🟡 website: upload, annotated video, per-worker table, timeline (needs trained weights)
 ├── ⚖️ weights/                       ⬜ detector.pt goes here (not committed)
+├── 📊 results/                       ⬜ evaluation JSON files from Colab (committed)
 ├── 📚 docs/
-│   └── proposal.pdf                 ✅ revised video-based proposal
+│   ├── proposal.pdf                 ✅ revised video-based proposal
+│   └── ANNOTATION.md                ✅ how to collect clips and annotate them in CVAT
 │
 ├── pyproject.toml                   ✅ package metadata, pytest settings
 ├── requirements.txt                 ✅ dependencies
@@ -485,7 +492,7 @@ workplace-safety-monitor/
 | Tracking | ByteTrack via Roboflow `trackers` (Apache 2.0) | Keeps partly hidden workers; no training needed |
 | Video | OpenCV | Read, sample and write annotated frames |
 | Annotation | CVAT (track mode) | Boxes with track IDs; MOT and COCO export |
-| Evaluation | `pycocotools` (detection) · TrackEval (HOTA, MOTA, IDF1) | Standard, comparable metrics |
+| Evaluation | `pycocotools` (detection mAP) · MOTA, IDF1 and ID switches written in `evaluation.py` with SciPy's Hungarian matching | Standard, comparable metrics; small and tested |
 | Website | Streamlit | A simple web page in pure Python |
 | Training | Google Colab (free GPU) | GPU without local hardware |
 | Development | VS Code · pytest · GitHub | Local coding, tests, version control |
@@ -554,7 +561,7 @@ Open [`notebooks/01_train_detector.ipynb`](notebooks/01_train_detector.ipynb) in
 flowchart LR
     P1["🟡 Phase 1 · weeks 1–2<br/>Data setup<br/>downloads · label mapping"]
     P2["🟡 Phase 2 · weeks 3–5<br/>Detector training<br/>Faster R-CNN on Colab"]
-    P3["⬜ Phase 3 · weeks 6–7<br/>Site Video Set<br/>collect · annotate in CVAT"]
+    P3["🟡 Phase 3 · weeks 6–7<br/>Site Video Set<br/>collect · annotate in CVAT"]
     P4["🟡 Phase 4 · weeks 8–9<br/>Tracking + association<br/>ByteTrack · head and torso bands"]
     P5["🟡 Phase 5 · weeks 10–11<br/>Temporal decision<br/>per-worker rules · tuning"]
     P6["🟡 Phase 6 · weeks 12–13<br/>Evaluation + website<br/>metrics · Streamlit"]
@@ -563,11 +570,11 @@ flowchart LR
 
     classDef partial fill:#f59e0b,stroke:#92400e,color:#111111
     classDef planned fill:#475569,stroke:#1e293b,color:#ffffff
-    class P1,P2,P4,P5,P6 partial
-    class P3,P7 planned
+    class P1,P2,P3,P4,P5,P6 partial
+    class P7 planned
 ```
 
-Phases 1, 2, 4, 5 and 6 are 🟡: their code is written and tested, but SH17 has not been downloaded and trained on yet, the thresholds are not tuned on video, and the evaluation has not run. Phase 3 (the Site Video Set) needs the clips to be collected and annotated. Each phase ends with a working, tested part of the system.
+Phases 1–6 are 🟡: all their code, notebooks and the annotation guide are written and tested, but SH17 has not been trained on yet and the Site Video Set clips still have to be collected and annotated, so nothing has been measured. Each phase ends with a working, tested part of the system.
 
 ---
 
@@ -576,15 +583,17 @@ Phases 1, 2, 4, 5 and 6 are 🟡: their code is written and tested, but SH17 has
 | Area | What is tested | Metrics |
 |---|---|---|
 | Detection | Faster R-CNN on Site Video Set **test clips** | Precision, recall, AP per class, mAP@0.5, mAP@[.5:.95] |
-| Tracking | ByteTrack worker tracks vs ground-truth track IDs | HOTA, MOTA, IDF1, ID switches (TrackEval) |
-| Association | Linked items vs annotated worker–PPE pairs | Association accuracy per item |
+| Tracking | ByteTrack worker tracks vs ground-truth track IDs | MOTA, IDF1, ID switches (HOTA with TrackEval: optional extra) |
+| Association | Measured through the per-worker results below (a wrong link changes the worker's outcome) | Per-worker accuracy, violation precision and recall |
 | Per-worker decision | Final outcome vs the per-worker label | Accuracy, violation precision and recall, share of 🟠 |
 | **Key experiment** | **Frame-level** decisions vs **track-level** decisions | Label changes per track (flicker), false violations, per-worker accuracy |
 | Speed | Whole pipeline on a Colab GPU and on CPU | Frames per second |
 
 Thresholds are tuned on **validation clips only**; test clips are used **once**, at the end. Results will be reported as obtained.
 
-**Results so far:** 23 unit tests plus an end-to-end video test pass (with a stand-in detector). No model has been trained on SH17 and no metric has been measured yet.
+**Results so far:** 33 unit tests plus an end-to-end video test pass, and the whole evaluation runs on generated clips (with a stand-in detector). No model has been trained on SH17 and no metric has been measured on real video yet.
+
+Note on the key experiment: the track-level live colour stays 🟠 until a worker has 5 clearly visible frames, and those warm-up frames count as disagreeing with the truth. The report shows both label changes and agreement so the trade-off is visible.
 
 ---
 
