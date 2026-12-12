@@ -1,116 +1,599 @@
-# Workplace Safety Monitor
+<div align="center">
 
-**Video-based PPE compliance monitoring for construction sites.**
-Faster R-CNN detects workers, safety helmets and high-visibility vests in each video frame, ByteTrack gives every worker a stable ID, and a per-worker decision over time marks each worker **compliant**, a **potential violation**, or **verify manually**.
+# 🦺 Workplace Safety Monitor
 
-> The system assists human safety inspectors. It does not guarantee safety and does not replace them.
+### *Detect. Track. Decide.*
 
-![status](https://img.shields.io/badge/status-in%20development-orange)
-![python](https://img.shields.io/badge/python-3.10%2B-blue)
-![license](https://img.shields.io/badge/code-MIT-green)
-![data](https://img.shields.io/badge/annotations-CC%20BY%204.0-lightgrey)
+**A video-based computer vision system that tracks every worker on a construction site<br/>and decides helmet and vest compliance for each worker over time.**
+
+![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-Torchvision-EE4C2C?logo=pytorch&logoColor=white)
+![Faster R-CNN](https://img.shields.io/badge/Detector-Faster_R--CNN-6c4fa3)
+![ByteTrack](https://img.shields.io/badge/Tracker-ByteTrack-1e8072)
+![OpenCV](https://img.shields.io/badge/OpenCV-video-5C3EE8?logo=opencv&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-website-FF4B4B?logo=streamlit&logoColor=white)
+![Colab](https://img.shields.io/badge/Google_Colab-training-F9AB00?logo=googlecolab&logoColor=black)
+![License](https://img.shields.io/badge/code-MIT-2e8b47)
+
+Computer Vision Project · Department of Artificial Intelligence · Bahria University, Islamabad<br/>
+Developer: **Muhammad Zain Ul Abidin**
+
+</div>
 
 ---
 
-## Why this project
+## 📖 Table of contents
 
-Most helmet detectors work on single images and report that a helmet appears *somewhere* in the frame. On video this causes three problems:
+1. [What is Workplace Safety Monitor?](#-what-is-workplace-safety-monitor)
+2. [Why video, not images](#-why-video-not-images)
+3. [Project status](#-project-status)
+4. [System architecture](#-system-architecture)
+5. [Detection: Faster R-CNN](#-detection-faster-r-cnn)
+6. [Tracking: ByteTrack](#-tracking-bytetrack)
+7. [Worker–PPE association](#-workerppe-association)
+8. [Per-worker decision over time](#-per-worker-decision-over-time)
+9. [End-to-end flow](#-end-to-end-flow)
+10. [Datasets](#-datasets)
+11. [Data model](#-data-model)
+12. [Project tree](#-project-tree)
+13. [Tech stack](#-tech-stack)
+14. [Ethics and privacy](#-ethics-and-privacy)
+15. [Getting started](#-getting-started)
+16. [Roadmap](#-roadmap)
+17. [Evaluation plan](#-evaluation-plan)
+18. [Open source and licences](#-open-source-and-licences)
+19. [Citation](#-citation)
 
-1. A detected helmet is not proof that a particular worker is wearing it.
-2. A missed detection is treated as a violation, even when the worker's head is hidden.
-3. Frame-by-frame labels flicker as workers move, turn or pass behind equipment.
+---
 
-This project links each helmet and vest to **one tracked worker**, and decides compliance from **all the frames where that worker is clearly visible**, not from one frame.
+## 💡 What is Workplace Safety Monitor?
 
-## How it works
+Construction sites require workers to wear a **safety helmet** and a **high-visibility vest**. Checking this by hand across hours of camera footage is slow, and most automatic detectors only look at single images.
+
+Workplace Safety Monitor takes a **site video** and, for **each worker**, decides:
+
+| Outcome | Colour | Meaning |
+|---|:---:|---|
+| Compliant | 🟢 | Helmet and vest seen on this worker in most of the frames where they are clearly visible |
+| Potential violation | 🔴 | Helmet or vest missing in most visible frames, with the **time span** when it was missing |
+| Verify manually | 🟠 | Too few clear frames, or the evidence is mixed |
+
+It does this in four steps:
+
+1. 🔍 **Detect** workers, helmets and vests in sampled frames with a fine-tuned **Faster R-CNN**.
+2. 🧭 **Track** each worker across frames with **ByteTrack**, so every worker keeps one ID.
+3. 🔗 **Associate** each helmet with the worker whose **head band** it sits in, and each vest with the worker whose **torso band** it sits in.
+4. ⏱️ **Decide** per worker from **all their clearly visible frames**, not from one frame.
+
+> [!IMPORTANT]
+> The system **assists** human safety inspectors. It does not guarantee safety, does not replace inspectors, and is not meant for disciplinary use.
+
+---
+
+## 🎬 Why video, not images
+
+| Problem with image-only detection | How this project handles it in video |
+|---|---|
+| A helmet somewhere in the frame is counted as compliance | The helmet must sit in **one specific worker's** head band |
+| A missed detection becomes a violation | Only frames where the worker is **clearly visible** count; one miss cannot flip the result |
+| A hidden head (behind a beam, turned away) looks like "no helmet" | Hidden frames are **ignored**; too few clear frames gives 🟠 *verify manually* |
+| Labels flicker from frame to frame | One decision **per tracked worker**, plus a smoothed live colour over the last 10 frames |
+| The same worker is counted again in every frame | ByteTrack gives **one ID per worker** for the whole clip |
+
+---
+
+## 📊 Project status
+
+> [!NOTE]
+> The project is **in active development**. This README describes the **complete target system** from the revised proposal, and every part is labelled with its real status. Nothing marked ⬜ has been implemented yet, and **no accuracy figures are claimed**.
+
+| Legend | Meaning |
+|:---:|---|
+| ✅ | Implemented **and verified** by tests |
+| 🟡 | Partially implemented |
+| ⬜ | Planned (not started) |
+
+| Area | Status | Details |
+|---|:---:|---|
+| Project structure, config, licences | ✅ | Folders, `configs/default.yaml` (all thresholds in one place), MIT licence, citation file |
+| Worker–PPE association | ✅ | `src/wsm/association.py`: head and torso bands, overlap share, each item given to at most one worker; 6 unit tests |
+| Per-worker decision rules | ✅ | `src/wsm/decision.py`: visible frames only, present / missing / unsure shares, green / red / orange, live colour over the last frames; 8 unit tests |
+| Data plan and Site Video Set format | 🟡 | Sources, licences, split rules and the clip list template are written; no clips collected or annotated yet |
+| Dataset download and label conversion | ⬜ | SH17 + Hard Hat Workers → one label set: `worker`, `helmet`, `vest` |
+| Faster R-CNN training | ⬜ | Fine-tuned on Google Colab (free GPU) |
+| Site Video Set annotation | ⬜ | 25–30 clips in CVAT track mode |
+| ByteTrack integration | ⬜ | Tracks worker boxes only |
+| Video pipeline (end to end) | ⬜ | Frame sampling → detection → tracking → association → decision |
+| Streamlit website | ⬜ | Upload a video, view the annotated result, timeline and summary |
+| Evaluation | ⬜ | Detection, tracking and per-worker metrics; frame-level vs track-level comparison |
+
+---
+
+## 🧱 System architecture
 
 ```mermaid
 flowchart LR
-    A[Video input] --> B[Frame sampling<br/>about 5 fps]
-    B --> C[Faster R-CNN<br/>worker, helmet, vest]
-    C --> D[ByteTrack<br/>one ID per worker]
-    D --> E[Worker–PPE association<br/>head and torso bands]
-    E --> F[Per-track temporal decision]
-    F --> G[Annotated video,<br/>timeline and summary]
+    subgraph WEB["🌐 Streamlit website"]
+        direction TB
+        UP["Upload a site video"]
+        VIEW["Annotated video<br/>colour-coded worker IDs"]
+        TL["Per-worker timeline<br/>when PPE was missing"]
+        SUM["Compliance summary<br/>for the whole clip"]
+    end
+
+    subgraph PIPE["⚙️ Video pipeline · src/wsm"]
+        direction TB
+        SAMP["Frame sampling<br/>about 5 fps"]
+        DET["Faster R-CNN<br/>worker · helmet · vest"]
+        TRK["ByteTrack<br/>one ID per worker"]
+        ASC["Worker–PPE association<br/>head and torso bands"]
+        DEC["Per-worker decision<br/>visible frames only"]
+        SAMP --> DET --> TRK --> ASC --> DEC
+    end
+
+    CFG[("⚙️ configs/default.yaml<br/>classes · sampling · thresholds")]
+    W[("🧠 Trained weights<br/>from Colab training")]
+
+    UP --> SAMP
+    DEC --> VIEW
+    DEC --> TL
+    DEC --> SUM
+    CFG -.-> ASC
+    CFG -.-> DEC
+    W -.-> DET
+
+    classDef done fill:#16a34a,stroke:#14532d,color:#ffffff
+    classDef partial fill:#f59e0b,stroke:#92400e,color:#111111
+    classDef planned fill:#475569,stroke:#1e293b,color:#ffffff
+    class ASC,DEC,CFG done
+    class UP,VIEW,TL,SUM,SAMP,DET,TRK,W planned
 ```
 
-| Step | What happens |
-| --- | --- |
-| Detection | A Faster R-CNN (ResNet-50-FPN) model, fine-tuned on PPE data, finds workers, helmets and vests in sampled frames. |
-| Tracking | ByteTrack links worker boxes across frames, including low-confidence (partly hidden) workers. |
-| Association | Each helmet is linked to the worker whose head band it overlaps; each vest to the worker whose torso band it overlaps. Each item goes to at most one worker. |
-| Temporal decision | Only clearly visible frames count. Helmet and vest present in most visible frames → **green**. Missing in most → **red** (with its time span). Too few frames or mixed evidence → **orange**. |
-| Output | Annotated video with colour-coded worker IDs, a per-worker timeline and a compliance summary on a Streamlit website. |
+<sub>🟩 implemented · 🟧 partial · ⬛ planned</sub>
 
-All thresholds (minimum visible frames, agreement shares, sliding window) are starting values in [`configs/default.yaml`](configs/default.yaml) and are tuned on validation clips only.
+All processing is **offline**: a recorded clip is uploaded and analysed. Live camera streams are out of scope.
 
-## Project status
+---
 
-| Phase | Weeks | Status |
-| --- | --- | --- |
-| 1. Data setup | 1–2 | Planned |
-| 2. Detector training | 3–5 | Planned |
-| 3. Video annotation (Site Video Set) | 6–7 | Planned |
-| 4. Tracking and association | 8–9 | Planned |
-| 5. Temporal decision | 10–11 | Planned |
-| 6. Evaluation and Streamlit website | 12–13 | Planned |
-| 7. Report and demo | 14 | Planned |
+## 🔍 Detection: Faster R-CNN
 
-No experiments have been run yet, and no accuracy figures are claimed.
+```mermaid
+flowchart TB
+    subgraph TRAIN["🧪 Training on Google Colab (free GPU)"]
+        direction TB
+        SH["SH17<br/>8,099 images · 17 classes"]
+        HH["Hard Hat Workers<br/>7,035 images"]
+        MAP["Map labels to 3 classes<br/>worker · helmet · vest"]
+        BASE["Faster R-CNN ResNet-50-FPN<br/>COCO pre-trained (Torchvision)"]
+        HEAD["Replace the box predictor<br/>4 outputs: background + 3 classes"]
+        FT1["Stage 1: fine-tune on images"]
+        FT2["Stage 2: fine-tune on Site Video Set<br/>training clips (real video frames)"]
+        VAL["Pick the checkpoint and score threshold<br/>on validation clips only"]
+        OUTW["Trained weights<br/>saved to Drive and released"]
+        SH --> MAP
+        HH --> MAP
+        MAP --> FT1
+        BASE --> HEAD --> FT1 --> FT2 --> VAL --> OUTW
+    end
 
-## Repository structure
+    classDef planned fill:#475569,stroke:#1e293b,color:#ffffff
+    classDef rule fill:#7c3aed,stroke:#4c1d95,color:#ffffff
+    class SH,HH,MAP,BASE,HEAD,FT1,FT2,OUTW planned
+    class VAL rule
+```
+
+- **Why Faster R-CNN:** a two-stage detector is strong on **small objects** such as distant helmets, and Torchvision provides a well-tested, COCO pre-trained version.
+- **Two-stage fine-tuning:** image datasets teach what PPE looks like; video frames from the Site Video Set teach motion blur, compression and camera angles.
+- **No test data is used** for training, checkpoint choice or threshold tuning.
+
+---
+
+## 🧭 Tracking: ByteTrack
+
+```mermaid
+flowchart LR
+    D["Worker boxes in frame t<br/>(high and low confidence)"]
+    K["Kalman filter predicts<br/>where each track moves"]
+    M1["Round 1: match high-confidence<br/>boxes by IoU"]
+    M2["Round 2: match leftover tracks<br/>to LOW-confidence boxes"]
+    NEW["Unmatched high boxes<br/>start new tracks"]
+    LOST["Unmatched tracks kept briefly<br/>(worker may reappear)"]
+    OUT["Worker boxes with stable IDs"]
+    D --> M1
+    K --> M1
+    M1 --> M2 --> OUT
+    M1 --> NEW --> OUT
+    M2 --> LOST
+
+    classDef planned fill:#475569,stroke:#1e293b,color:#ffffff
+    class D,K,M1,M2,NEW,LOST,OUT planned
+```
+
+- **Why ByteTrack:** its second matching round keeps **partly hidden workers** (low detection scores) on their track instead of dropping them, which is common on sites with scaffolding and machinery.
+- **No training needed:** it works on the detector's boxes directly (Roboflow `supervision`, MIT licence).
+- Only **worker** boxes are tracked. Helmets and vests are linked to workers frame by frame.
+
+---
+
+## 🔗 Worker–PPE association
+
+```mermaid
+flowchart TB
+    WB["Worker box<br/>(tracked, with ID)"]
+    HB["Head band<br/>top 0 – 25 % of the box"]
+    TOR["Torso band<br/>20 – 65 % of the box"]
+    H["Helmet box"]
+    V["Vest box"]
+    HS{"≥ 50 % of the helmet<br/>inside the head band?"}
+    VS{"≥ 50 % of the vest<br/>inside the torso band?"}
+    BEST["Several candidates?<br/>give it to the worker with<br/>the highest share (one only)"]
+    YES["Item linked to this worker<br/>in this frame"]
+    NO["Not linked"]
+
+    WB --> HB
+    WB --> TOR
+    H --> HS
+    HB --> HS
+    V --> VS
+    TOR --> VS
+    HS -->|"yes"| BEST
+    VS -->|"yes"| BEST
+    HS -->|"no"| NO
+    VS -->|"no"| NO
+    BEST --> YES
+
+    classDef done fill:#16a34a,stroke:#14532d,color:#ffffff
+    classDef rule fill:#7c3aed,stroke:#4c1d95,color:#ffffff
+    class WB,HB,TOR,H,V,BEST,YES,NO done
+    class HS,VS rule
+```
+
+Each frame gives every worker one of **three states** per item:
+
+| State | When |
+|---|---|
+| ✅ Associated | The item sits in this worker's band |
+| ❌ Not associated (visible) | The worker is clearly visible, but no item is in the band |
+| 👁️ Not visible | The worker is too small (under 60 px tall) or too hidden to judge; this frame is ignored |
+
+A helmet **held in the hand** or lying on the ground is not in the head band, so it does not count. Implemented in [`src/wsm/association.py`](src/wsm/association.py).
+
+---
+
+## ⏱️ Per-worker decision over time
+
+```mermaid
+flowchart TB
+    T(["All sampled frames of one tracked worker"]) --> VIS["Keep only clearly visible frames"]
+    VIS --> N{"At least 5<br/>visible frames?"}
+    N -->|"no"| OR1["🟠 Verify manually<br/>not enough evidence"]
+    N -->|"yes"| SH["Share of visible frames with<br/>the helmet, and with the vest"]
+    SH --> S{"Each item"}
+    S -->|"≥ 70 %"| P["present"]
+    S -->|"≤ 30 %"| M["potentially missing"]
+    S -->|"between"| U["unsure"]
+    P --> R{"Combine helmet + vest"}
+    M --> R
+    U --> R
+    R -->|"any item missing"| RED["🔴 Potential violation<br/>+ time span it was missing"]
+    R -->|"both present"| GREEN["🟢 Compliant"]
+    R -->|"otherwise"| OR2["🟠 Verify manually"]
+
+    classDef done fill:#16a34a,stroke:#14532d,color:#ffffff
+    classDef rule fill:#7c3aed,stroke:#4c1d95,color:#ffffff
+    classDef red fill:#c0392b,stroke:#7f1d1d,color:#ffffff
+    classDef orange fill:#e67e22,stroke:#92400e,color:#111111
+    class T,VIS,SH,P,M,U,GREEN done
+    class N,S,R rule
+    class RED red
+    class OR1,OR2 orange
+```
+
+- **Live colour while the video plays:** the same rule over the **last 10 sampled frames**, so the box colour is stable and does not flicker.
+- **Final result:** the rule over **all** of the worker's frames.
+- All numbers (5 frames, 70 %, 30 %, 10-frame window, 60 px, 50 % overlap) are **provisional starting values** in [`configs/default.yaml`](configs/default.yaml), tuned on validation clips only.
+
+Implemented in [`src/wsm/decision.py`](src/wsm/decision.py).
+
+---
+
+## 🔄 End-to-end flow
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Safety inspector
+    participant W as Streamlit website
+    participant P as Video pipeline
+    participant D as Faster R-CNN
+    participant T as ByteTrack
+
+    U->>W: upload a site video
+    W->>P: start analysis
+    loop every sampled frame (about 5 fps)
+        P->>D: frame
+        D-->>P: worker, helmet and vest boxes
+        P->>T: worker boxes
+        T-->>P: worker boxes with stable IDs
+        P->>P: link helmets and vests to workers (head and torso bands)
+        P->>P: update live colour per worker (last 10 frames)
+    end
+    P->>P: final decision per worker (all visible frames)
+    P-->>W: annotated video, timelines, summary
+    W-->>U: green, red or orange per worker, with time spans
+```
+
+### Failure handling
+
+| Situation | System behaviour | Inspector sees |
+|---|---|---|
+| Worker hidden behind equipment | Hidden frames ignored, not counted as missing | Result from the clear frames only, or 🟠 |
+| Worker very small or far away | Below 60 px tall → not visible | 🟠 if too few clear frames |
+| Helmet held in the hand | Not in the head band → not linked | 🔴 if this lasts most of the clip |
+| Two workers overlapping | Each item given to one worker only | Separate results per worker |
+| One missed detection | Shares barely change | Result unchanged |
+| Tracker loses and re-finds a worker (ID switch) | Treated as two tracks | Two entries for one person (known limitation, measured by IDF1 and ID switches) |
+| Blur, low light, low detection scores | Boxes below the score threshold ignored | 🟠 rather than a false 🔴 |
+| No workers found | Nothing to judge | "No workers detected" |
+
+---
+
+## 🗂️ Datasets
+
+| Dataset | Used for | Size | Classes used | Licence |
+|---|---|---|---|---|
+| [SH17](https://github.com/ahmadmughees/SH17dataset) | Main detector training | 8,099 images · 75,994 objects · 17 classes | Person, Head, Helmet, Safety-vest | CC BY-NC-SA 4.0 |
+| [Hard Hat Workers](https://public.roboflow.com/object-detection/hard-hat-workers) | Extra helmet and head examples | 7,035 images | helmet, head, person | Public domain |
+| **Site Video Set** (built in this project) | Video fine-tuning, threshold tuning and testing | 25–30 clips · 10–40 s each · 5 fps · about 2,000–3,000 frames | worker (with track ID), helmet, vest | Annotations: CC BY 4.0 |
+
+> [!NOTE]
+> No public PPE **video** dataset with worker track IDs was found, so this project builds a small one: the **Site Video Set**.
+
+```mermaid
+flowchart LR
+    SRC["Free-licence stock clips<br/>Pexels · Pixabay<br/>licence + link recorded"]
+    FPS["Sample at 5 fps"]
+    CVAT["Annotate in CVAT (track mode)<br/>boxes + worker track IDs"]
+    LBL["Per-worker label<br/>compliant · missing helmet ·<br/>missing vest · cannot verify"]
+    EXP["Export MOT + COCO"]
+    SPL["Split BY CLIP<br/>50 % train · 20 % val · 30 % test"]
+    PUB["Publish openly<br/>annotations in this repo ·<br/>clips and frames on Hugging Face"]
+    SRC --> FPS --> CVAT --> LBL --> EXP --> SPL --> PUB
+
+    classDef partial fill:#f59e0b,stroke:#92400e,color:#111111
+    classDef planned fill:#475569,stroke:#1e293b,color:#ffffff
+    class SPL partial
+    class SRC,FPS,CVAT,LBL,EXP,PUB planned
+```
+
+Splitting **by clip, never by frame**, stops near-identical neighbouring frames from leaking between training and test. Full details: [`data/README.md`](data/README.md).
+
+---
+
+## 💾 Data model
+
+What the pipeline produces for one video (⬜ planned, names provisional):
+
+```mermaid
+erDiagram
+    VIDEO ||--o{ FRAME : "sampled at about 5 fps"
+    FRAME ||--o{ DETECTION : "boxes from Faster R-CNN"
+    VIDEO ||--o{ TRACK : "one per worker (ByteTrack)"
+    TRACK ||--o{ FRAME_STATE : "one per sampled frame"
+    TRACK ||--|| WORKER_RESULT : "final decision"
+
+    VIDEO {
+        string name
+        float duration_s
+        float sample_fps
+    }
+    FRAME {
+        int index
+        float time_s
+    }
+    DETECTION {
+        string label "worker, helmet or vest"
+        float score
+        float x1
+        float y1
+        float x2
+        float y2
+    }
+    TRACK {
+        int track_id "local to this video only"
+        float first_seen_s
+        float last_seen_s
+    }
+    FRAME_STATE {
+        boolean visible
+        boolean has_helmet
+        boolean has_vest
+        string live_colour "green, red or orange"
+    }
+    WORKER_RESULT {
+        string outcome "compliant, potential violation, verify manually"
+        float helmet_share
+        float vest_share
+        string missing_spans "e.g. 00:12 to 00:31"
+    }
+```
+
+---
+
+## 🌳 Project tree
 
 ```text
 workplace-safety-monitor/
-├── web/                 Streamlit website (upload a video, view results)
-├── configs/             Class names, sampling rate and decision thresholds
-├── data/                Dataset download scripts' output (not committed) and data docs
-├── docs/                Project proposal and reports
-├── notebooks/           Colab notebooks for training and evaluation
-├── scripts/             Dataset download, label conversion, evaluation scripts
-├── src/wsm/             The Python package: detection, tracking, association, decision
-└── tests/               Unit tests for association and decision logic
+├── ⚙️ configs/
+│   └── default.yaml                 ✅ classes, sampling rate, association and decision thresholds
+│
+├── 🗂️ data/
+│   ├── README.md                    ✅ datasets, licences, Site Video Set plan, attribution
+│   ├── site_video_set/
+│   │   ├── clips.csv                🟡 clip list template (source, licence, duration, split)
+│   │   └── annotations/             ⬜ CVAT exports (MOT + COCO)
+│   ├── raw/                         ⬜ downloaded datasets (not committed: too large)
+│   └── processed/                   ⬜ converted labels and splits (not committed)
+│
+├── 🧠 src/wsm/                      the Python package
+│   ├── __init__.py                  ✅
+│   ├── association.py               ✅ head and torso bands, overlap share, one item per worker
+│   ├── decision.py                  ✅ visible frames, present / missing shares, green / red / orange, live colour
+│   ├── detector                     ⬜ Faster R-CNN loading and inference
+│   ├── tracker                      ⬜ ByteTrack wrapper (worker boxes only)
+│   └── pipeline                     ⬜ video → frames → detect → track → associate → decide
+│
+├── 🧪 tests/
+│   ├── test_association.py          ✅ 6 tests
+│   └── test_decision.py             ✅ 8 tests
+│
+├── 📓 notebooks/                    ⬜ Colab: train detector · fine-tune on video · evaluate
+├── 🛠️ scripts/                      ⬜ download data · convert labels · extract frames · evaluate
+├── 🌐 web/                          ⬜ Streamlit website: upload, annotated video, timeline, summary
+├── 📚 docs/
+│   └── proposal.pdf                 ✅ revised video-based proposal
+│
+├── pyproject.toml                   ✅ package metadata, pytest settings
+├── requirements.txt                 ✅ dependencies
+├── CITATION.cff                     ✅ how to cite
+├── LICENSE                          ✅ MIT
+└── README.md                        you are here
 ```
 
-## Getting started
+---
+
+## 🧰 Tech stack
+
+| Layer | Technology | Why |
+|---|---|---|
+| Detection | PyTorch · Torchvision Faster R-CNN (ResNet-50-FPN) | Strong on small objects; COCO pre-trained weights |
+| Tracking | ByteTrack via Roboflow `supervision` | Keeps partly hidden workers; no training needed |
+| Video | OpenCV | Read, sample and write annotated frames |
+| Annotation | CVAT (track mode) | Boxes with track IDs; MOT and COCO export |
+| Evaluation | `pycocotools` (detection) · TrackEval (HOTA, MOTA, IDF1) | Standard, comparable metrics |
+| Website | Streamlit | A simple web page in pure Python |
+| Training | Google Colab (free GPU) | GPU without local hardware |
+| Development | VS Code · pytest · GitHub | Local coding, tests, version control |
+| Hosting of data and weights | Hugging Face Datasets · GitHub Releases | Large files kept out of Git, but public |
+
+---
+
+## 🔒 Ethics and privacy
+
+| Area | Measure | Status |
+|---|---|:---:|
+| Identity | **No face recognition** and no identification of workers; a track ID means "worker 3 in this clip" only | ✅ (by design) |
+| Scope of IDs | IDs are local to one video; no tracking across videos or cameras | ✅ (by design) |
+| Purpose | An assistant for safety inspectors, **not** a disciplinary tool and not a certified safety decision | ✅ (by design) |
+| Uncertainty | Unclear cases are shown as 🟠 *verify manually*, never as a confident 🔴 or 🟢 | ✅ (in `decision.py`) |
+| Video data | Only free-licence footage, with its licence and source recorded | 🟡 (rules written) |
+| Uploaded videos | Processed on the machine running the website; not sent elsewhere | ⬜ |
+
+---
+
+## 🚀 Getting started
+
+### Prerequisites
+
+Python 3.10 or newer, Git, and (optionally) an NVIDIA GPU. Without a GPU, train on Google Colab.
+
+### Install
 
 ```bash
 git clone https://github.com/zainmalik688/workplace-safety-monitor.git
 cd workplace-safety-monitor
 python -m venv .venv
-.venv\Scripts\activate          # Windows
-pip install -r requirements.txt
+.venv\Scripts\activate             # Windows  (macOS / Linux: source .venv/bin/activate)
+pip install -r requirements.txt    # install PyTorch for your machine first: pytorch.org
 ```
 
-Install PyTorch for your machine first if you have a GPU (see [pytorch.org](https://pytorch.org/get-started/locally/)). Training runs on **Google Colab** (free GPU); development and the Streamlit website run locally in VS Code.
+### Run the tests
 
-## Datasets
+```bash
+pytest
+```
 
-| Dataset | Use | Licence |
-| --- | --- | --- |
-| [SH17](https://github.com/ahmadmughees/SH17dataset) | Main detector training (Person, Head, Helmet, Safety-vest) | CC BY-NC-SA 4.0 |
-| [Hard Hat Workers](https://public.roboflow.com/object-detection/hard-hat-workers) | Extra helmet and head examples | Public domain |
-| **Site Video Set** (this project) | Video fine-tuning and testing, with worker track IDs and per-worker labels | Annotations: CC BY 4.0 |
+### Run the website (⬜ after Phase 6)
 
-Third-party datasets are downloaded from their official sources by the scripts in [`scripts/`](scripts/), so their licences and attribution stay intact. Everything this project creates — code, annotations, the Site Video Set labels and trained models — is released openly. See [`data/README.md`](data/README.md).
+```bash
+streamlit run web/streamlit_app.py     # then open http://localhost:8501
+```
 
-## Open source
+### Train on Colab (⬜ after Phase 2)
+
+Open a notebook from `notebooks/`, select **Runtime → Change runtime type → GPU**, and run all cells. The notebook clones this repository and uses the same `src/wsm` code.
+
+---
+
+## 🚦 Roadmap
+
+```mermaid
+flowchart LR
+    P1["🟡 Phase 1 · weeks 1–2<br/>Data setup<br/>downloads · label mapping"]
+    P2["⬜ Phase 2 · weeks 3–5<br/>Detector training<br/>Faster R-CNN on Colab"]
+    P3["⬜ Phase 3 · weeks 6–7<br/>Site Video Set<br/>collect · annotate in CVAT"]
+    P4["🟡 Phase 4 · weeks 8–9<br/>Tracking + association<br/>ByteTrack · head and torso bands"]
+    P5["🟡 Phase 5 · weeks 10–11<br/>Temporal decision<br/>per-worker rules · tuning"]
+    P6["⬜ Phase 6 · weeks 12–13<br/>Evaluation + website<br/>metrics · Streamlit"]
+    P7["⬜ Phase 7 · week 14<br/>Report + demo"]
+    P1 --> P2 --> P3 --> P4 --> P5 --> P6 --> P7
+
+    classDef partial fill:#f59e0b,stroke:#92400e,color:#111111
+    classDef planned fill:#475569,stroke:#1e293b,color:#ffffff
+    class P1,P4,P5 partial
+    class P2,P3,P6,P7 planned
+```
+
+Phases 4 and 5 are 🟡 because their core logic (association and decision rules) is already written and tested; ByteTrack integration and threshold tuning remain. Each phase ends with a working, tested part of the system.
+
+---
+
+## 📏 Evaluation plan
+
+| Area | What is tested | Metrics |
+|---|---|---|
+| Detection | Faster R-CNN on Site Video Set **test clips** | Precision, recall, AP per class, mAP@0.5, mAP@[.5:.95] |
+| Tracking | ByteTrack worker tracks vs ground-truth track IDs | HOTA, MOTA, IDF1, ID switches (TrackEval) |
+| Association | Linked items vs annotated worker–PPE pairs | Association accuracy per item |
+| Per-worker decision | Final outcome vs the per-worker label | Accuracy, violation precision and recall, share of 🟠 |
+| **Key experiment** | **Frame-level** decisions vs **track-level** decisions | Label changes per track (flicker), false violations, per-worker accuracy |
+| Speed | Whole pipeline on a Colab GPU and on CPU | Frames per second |
+
+Thresholds are tuned on **validation clips only**; test clips are used **once**, at the end. Results will be reported as obtained.
+
+**Results so far:** the association and decision rules pass 14 unit tests. No model has been trained and no metric has been measured yet.
+
+---
+
+## 📜 Open source and licences
+
+The whole project is open: code, annotations, trained models and documentation.
 
 | Part | Licence |
-| --- | --- |
+|---|---|
 | Source code | [MIT](LICENSE) |
-| Site Video Set annotations | [CC BY 4.0](data/README.md) |
-| Trained model weights (trained on SH17) | CC BY-NC-SA 4.0, following SH17's licence |
+| Site Video Set annotations | CC BY 4.0 |
+| Site Video Set clips | Each clip's own free licence (recorded in `data/site_video_set/clips.csv`) |
+| Trained weights (trained on SH17) | CC BY-NC-SA 4.0, following SH17's licence |
+| SH17 · Hard Hat Workers | Their own licences; downloaded from the official sources by `scripts/` |
 
-## Scope
+Third-party datasets are downloaded rather than copied into this repository, because they are several gigabytes (GitHub's limit is 100 MB per file) and their licences require attribution.
 
-In scope: worker, helmet and vest detection in video; worker tracking within one video; per-worker compliance decisions; offline processing of uploaded clips.
-Out of scope: face recognition or identifying workers, tracking across cameras, live camera streams, disciplinary use, certified safety decisions.
+---
 
-## Citation
+## 🔖 Citation
 
-If you use this project, please cite it using [`CITATION.cff`](CITATION.cff).
+If you use this project, cite it with [`CITATION.cff`](CITATION.cff) (GitHub shows a **Cite this repository** button), and cite the methods and data it builds on:
 
-## Author
+- S. Ren, K. He, R. Girshick and J. Sun, "Faster R-CNN: Towards real-time object detection with region proposal networks," *NeurIPS*, 2015.
+- Y. Zhang et al., "ByteTrack: Multi-object tracking by associating every detection box," *ECCV*, 2022.
+- H. M. Ahmad and A. Rahimi, "SH17: A dataset for human safety and personal protective equipment detection in manufacturing industry," *Journal of Safety Science and Resilience*, 2024.
 
-**Muhammad Zain Ul Abidin** — BS Artificial Intelligence, Bahria University Islamabad.
+---
+
+<div align="center">
+
+**Workplace Safety Monitor** · Computer Vision Project · Bahria University, Islamabad<br/>
+<sub>Developed by Muhammad Zain Ul Abidin · Revised proposal: <a href="docs/proposal.pdf">docs/proposal.pdf</a></sub>
+
+</div>
