@@ -100,14 +100,17 @@ It does this in four steps:
 | Project structure, config, licences | ✅ | Folders, `configs/default.yaml` (all thresholds in one place), MIT licence, citation file |
 | Worker–PPE association | ✅ | `src/wsm/association.py`: head and torso bands, overlap share, each item given to at most one worker; 6 unit tests |
 | Per-worker decision rules | ✅ | `src/wsm/decision.py`: visible frames only, present / missing / unsure shares, green / red / orange, live colour over the last frames; 8 unit tests |
-| Data plan and Site Video Set format | 🟡 | Sources, licences, split rules and the clip list template are written; no clips collected or annotated yet |
+| Data plan and Site Video Set format | ✅ | Sources, licences, split rules and the clip list template written in [`data/README.md`](data/README.md) |
 | Dataset download and label conversion | ✅ | `scripts/prepare_sh17.py` + `src/wsm/labels.py`: SH17 (from Kaggle) → COCO with `worker`, `helmet`, `vest`, images shrunk to 1,333 px; 4 unit tests. Run on the full SH17 dataset on Kaggle |
 | Faster R-CNN training | ✅ | `src/wsm/train.py` + `notebooks/01k_train_detector_kaggle.ipynb`: trained 12 epochs on SH17 on a Kaggle T4 GPU (7 h 19 min). SH17 validation split: **mAP 0.502, mAP@0.5 0.731**; AP per class worker 0.670, helmet 0.507, vest 0.328. Scores per epoch in [`results/sh17_metrics.jsonl`](results/sh17_metrics.jsonl) |
-| Site Video Set annotation | 🟡 | Tools ready: step-by-step guide with the CVAT label setup ([`docs/ANNOTATION.md`](docs/ANNOTATION.md)) and `scripts/cvat_to_dataset.py` (CVAT export → sampled frames, COCO boxes and ground-truth tracks); 3 unit tests. No clips collected or annotated yet |
+| Site Video Set annotation tools | ✅ | Step-by-step guide with the CVAT label setup ([`docs/ANNOTATION.md`](docs/ANNOTATION.md)) and `scripts/cvat_to_dataset.py` (CVAT export → sampled frames, COCO boxes and ground-truth tracks); 3 unit tests |
 | ByteTrack integration | ✅ | `src/wsm/tracker.py`: Roboflow `trackers` ByteTrack on worker boxes only, low-score workers kept for its second matching round; covered by the end-to-end video test |
 | Video pipeline (end to end) | ✅ | `src/wsm/pipeline.py`: 5 fps sampling → detection → tracking → association → decision → missing-time spans and an annotated H.264 video; 5 unit tests plus a full run on a generated video with a stand-in detector |
 | Streamlit website | ✅ | `web/streamlit_app.py` + `web/ui.py`: upload, progress bar, animated result card per worker, annotated video, per-worker table, timeline; the uploaded file is deleted after analysis. Loads the trained `weights/detector.pt` (about 9 s per 720p frame on a laptop CPU) |
-| Evaluation | 🟡 | `src/wsm/evaluation.py` + `scripts/evaluate.py` + `notebooks/02_finetune_and_evaluate.ipynb`: detection mAP, MOTA, IDF1, ID switches, per-worker accuracy and violation precision/recall, frame-level vs track-level comparison, speed, and threshold tuning on validation clips only; 7 unit tests and a full run on generated clips. Not yet run on real clips |
+| Evaluation code | ✅ | `src/wsm/evaluation.py` + `scripts/evaluate.py` + `notebooks/02_finetune_and_evaluate.ipynb`: detection mAP, MOTA, IDF1, ID switches, per-worker accuracy and violation precision/recall, frame-level vs track-level comparison, speed, and threshold tuning on validation clips only; 7 unit tests and a full run on generated clips |
+| Demo on real clips | ✅ | 12 trimmed Pexels clips ([`test/README.md`](test/README.md)); results and screenshots in [Demo on real clips](#-demo-on-real-clips) |
+
+**Next step (not done yet):** collect and annotate the Site Video Set clips, then run the evaluation code on them. Until then, tracking and per-worker scores on real site video are not measured (see [Known limitations](#-known-limitations)).
 
 ---
 
