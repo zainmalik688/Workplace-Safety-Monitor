@@ -7,7 +7,7 @@ What it does:
 - keeps only person, helmet and safety-vest, renamed worker, helmet, vest;
 - writes images/ plus train.json and val.json in COCO format.
 
-Usage (on Colab, after downloading SH17 with kagglehub):
+Usage (on Colab or Kaggle, after downloading SH17):
     python scripts/prepare_sh17.py --src /path/to/sh17 --out data/processed/sh17
 """
 

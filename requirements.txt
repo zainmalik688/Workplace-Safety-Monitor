@@ -1,5 +1,5 @@
 # Install PyTorch for your machine first (GPU or CPU): https://pytorch.org/get-started/locally/
-# Google Colab already has torch and torchvision.
+# Google Colab and Kaggle already have torch and torchvision.
 torch>=2.2
 torchvision>=0.17
 

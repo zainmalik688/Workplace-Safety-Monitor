@@ -1,6 +1,6 @@
 """Fine-tune Faster R-CNN on a COCO-format dataset (made by scripts/prepare_sh17.py).
 
-Every epoch it saves last.pt (to resume after a Colab disconnect), evaluates
+Every epoch it saves last.pt (to resume after a Colab or Kaggle disconnect), evaluates
 on the validation set with pycocotools, and keeps the best model as best.pt.
 """
 

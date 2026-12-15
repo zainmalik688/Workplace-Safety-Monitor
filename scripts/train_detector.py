@@ -1,4 +1,4 @@
-"""Train the detector. Run on Google Colab with a GPU.
+"""Train the detector. Run on a GPU (Google Colab or Kaggle).
 
     python scripts/train_detector.py --data data/processed/sh17 --out /content/drive/MyDrive/wsm/runs/sh17
 
