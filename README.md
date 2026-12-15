@@ -132,7 +132,7 @@ flowchart LR
     end
 
     CFG[("⚙️ configs/default.yaml<br/>classes · sampling · thresholds")]
-    W[("🧠 Trained weights<br/>from Colab training")]
+    W[("🧠 Trained weights<br/>detector.pt from Kaggle training")]
 
     UP --> SAMP
     DEC --> VIEW
@@ -145,9 +145,7 @@ flowchart LR
     classDef done fill:#16a34a,stroke:#14532d,color:#ffffff
     classDef partial fill:#f59e0b,stroke:#92400e,color:#111111
     classDef planned fill:#475569,stroke:#1e293b,color:#ffffff
-    class ASC,DEC,CFG,SAMP,TRK done
-    class UP,VIEW,TL,SUM,DET partial
-    class W planned
+    class ASC,DEC,CFG,SAMP,TRK,UP,VIEW,TL,SUM,DET,W done
 ```
 
 <sub>🟩 implemented · 🟧 partial · ⬛ planned</sub>
@@ -160,7 +158,7 @@ All processing is **offline**: a recorded clip is uploaded and analysed. Live ca
 
 ```mermaid
 flowchart TB
-    subgraph TRAIN["🧪 Training on Google Colab (free GPU)"]
+    subgraph TRAIN["🧪 Training on a free cloud GPU (Kaggle T4; Colab also works)"]
         direction TB
         SH["SH17<br/>8,099 images · 17 classes"]
         MAP["Map labels to 3 classes<br/>worker · helmet · vest"]
@@ -169,22 +167,22 @@ flowchart TB
         FT1["Stage 1: fine-tune on images"]
         FT2["Stage 2: fine-tune on Site Video Set<br/>training clips (real video frames)"]
         VAL["Pick the checkpoint and score threshold<br/>on validation clips only"]
-        OUTW["Trained weights<br/>saved to Drive and released"]
+        OUTW["Trained weights<br/>detector.pt (SH17 val mAP@0.5 0.731)"]
         SH --> MAP
         MAP --> FT1
         BASE --> HEAD --> FT1 --> FT2 --> VAL --> OUTW
     end
 
+    classDef done fill:#16a34a,stroke:#14532d,color:#ffffff
     classDef planned fill:#475569,stroke:#1e293b,color:#ffffff
     classDef rule fill:#7c3aed,stroke:#4c1d95,color:#ffffff
-    classDef partial fill:#f59e0b,stroke:#92400e,color:#111111
-    class SH,FT2,OUTW planned
-    class MAP,BASE,HEAD,FT1 partial
+    class SH,MAP,BASE,HEAD,FT1,OUTW done
+    class FT2 planned
     class VAL rule
 ```
 
 - **Why Faster R-CNN:** a two-stage detector is strong on **small objects** such as distant helmets, and Torchvision provides a well-tested, COCO pre-trained version.
-- **Two-stage fine-tuning:** image datasets teach what PPE looks like; video frames from the Site Video Set teach motion blur, compression and camera angles.
+- **Two-stage fine-tuning:** image datasets teach what PPE looks like; video frames from the Site Video Set teach motion blur, compression and camera angles. Stage 1 is done (12 epochs on SH17); stage 2 waits for the Site Video Set.
 - **No test data is used** for training, checkpoint choice or threshold tuning.
 
 ---
@@ -206,8 +204,8 @@ flowchart LR
     M1 --> NEW --> OUT
     M2 --> LOST
 
-    classDef planned fill:#475569,stroke:#1e293b,color:#ffffff
-    class D,K,M1,M2,NEW,LOST,OUT planned
+    classDef done fill:#16a34a,stroke:#14532d,color:#ffffff
+    class D,K,M1,M2,NEW,LOST,OUT done
 ```
 
 - **Why ByteTrack:** its second matching round keeps **partly hidden workers** (low detection scores) on their track instead of dropping them, which is common on sites with scaffolding and machinery.
@@ -373,7 +371,7 @@ Splitting **by clip, never by frame**, stops near-identical neighbouring frames 
 
 ## 💾 Data model
 
-What the pipeline produces for one video (⬜ planned, names provisional):
+What the pipeline produces for one video (✅ written by `analyse_video` to `result.json`; field names in the code differ slightly):
 
 ```mermaid
 erDiagram
@@ -445,7 +443,7 @@ workplace-safety-monitor/
 │   ├── detector.py                  ✅ Faster R-CNN with a 4-class head; load weights; detect on a frame
 │   ├── tracker.py                   ✅ ByteTrack wrapper (worker boxes only)
 │   ├── pipeline.py                  ✅ video → frames → detect → track → associate → decide → annotated video
-│   ├── train.py                     🟡 resumable training + COCO evaluation (not yet run on SH17)
+│   ├── train.py                     ✅ resumable training + COCO evaluation (used for the SH17 run)
 │   ├── cvat.py                      ✅ reads CVAT for video 1.1 exports (tracks, occlusion, outcomes)
 │   └── evaluation.py                ✅ MOTA, IDF1, ID switches, per-worker scores, frame vs track
 │
@@ -461,7 +459,7 @@ workplace-safety-monitor/
 ├── 📓 notebooks/
 │   ├── 01_train_detector.ipynb      ✅ Colab: download SH17, prepare, smoke test, train, save detector.pt
 │   ├── 01k_train_detector_kaggle.ipynb ✅ Kaggle version, used for the final training run
-│   └── 02_finetune_and_evaluate.ipynb ✅ Colab: convert annotations, fine-tune on video, tune on val, test once
+│   └── 02_finetune_and_evaluate.ipynb 🟡 Colab: convert annotations, fine-tune on video, tune on val, test once (waits for the Site Video Set)
 ├── 🛠️ scripts/
 │   ├── prepare_sh17.py              ✅ SH17 → COCO (worker, helmet, vest)
 │   ├── train_detector.py            ✅ training from the command line
@@ -496,7 +494,7 @@ workplace-safety-monitor/
 | Annotation | CVAT (track mode) | Boxes with track IDs; MOT and COCO export |
 | Evaluation | `pycocotools` (detection mAP) · MOTA, IDF1 and ID switches written in `evaluation.py` with SciPy's Hungarian matching | Standard, comparable metrics; small and tested |
 | Website | Streamlit | A simple web page in pure Python |
-| Training | Google Colab (free GPU) | GPU without local hardware |
+| Training | Kaggle (free T4 GPU; Colab also supported) | GPU without local hardware; Kaggle runs keep going with the laptop off |
 | Development | VS Code · pytest · GitHub | Local coding, tests, version control |
 | Hosting of data and weights | Hugging Face Datasets · GitHub Releases | Large files kept out of Git, but public |
 
@@ -511,7 +509,7 @@ workplace-safety-monitor/
 | Purpose | An assistant for safety inspectors, **not** a disciplinary tool and not a certified safety decision | ✅ (by design) |
 | Uncertainty | Unclear cases are shown as 🟠 *verify manually*, never as a confident 🔴 or 🟢 | ✅ (in `decision.py`) |
 | Video data | Only free-licence footage, with its licence and source recorded | 🟡 (rules written) |
-| Uploaded videos | Processed on the machine running the website; not sent elsewhere | ⬜ |
+| Uploaded videos | Processed on the machine running the website; not sent elsewhere; deleted after analysis | ✅ (in `streamlit_app.py`) |
 
 ---
 
@@ -519,12 +517,12 @@ workplace-safety-monitor/
 
 ### Prerequisites
 
-Python 3.10 or newer, Git, and (optionally) an NVIDIA GPU. Without a GPU, train on Google Colab.
+Python 3.10 or newer, Git, and (optionally) an NVIDIA GPU. Without a GPU, train on Kaggle or Google Colab.
 
 ### Install
 
 ```bash
-git clone https://github.com/zainmalik688/workplace-safety-monitor.git
+git clone https://github.com/zainmalik688/Workplace-Safety-Monitor.git
 cd workplace-safety-monitor
 python -m venv .venv
 .venv\Scripts\activate             # Windows  (macOS / Linux: source .venv/bin/activate)
@@ -597,11 +595,16 @@ Phases 1–2 are ✅: SH17 is prepared and the detector is trained (mAP@0.5 0.73
 | Association | Measured through the per-worker results below (a wrong link changes the worker's outcome) | Per-worker accuracy, violation precision and recall |
 | Per-worker decision | Final outcome vs the per-worker label | Accuracy, violation precision and recall, share of 🟠 |
 | **Key experiment** | **Frame-level** decisions vs **track-level** decisions | Label changes per track (flicker), false violations, per-worker accuracy |
-| Speed | Whole pipeline on a Colab GPU and on CPU | Frames per second |
+| Speed | Whole pipeline on a GPU and on CPU | Frames per second |
 
 Thresholds are tuned on **validation clips only**; test clips are used **once**, at the end. Results will be reported as obtained.
 
-**Results so far:** 33 unit tests plus an end-to-end video test pass, and the whole evaluation runs on generated clips (with a stand-in detector). No model has been trained on SH17 and no metric has been measured on real video yet.
+**Results so far:**
+
+- 33 unit tests plus an end-to-end video test pass (34 in total), and the whole evaluation runs on generated clips (with a stand-in detector).
+- Detector trained on SH17 (12 epochs, Kaggle T4): on the **SH17 validation split**, mAP 0.502 and mAP@0.5 0.731; AP worker 0.670, helmet 0.507, vest 0.328 ([`results/sh17_metrics.jsonl`](results/sh17_metrics.jsonl)). These are image scores, not scores on the Site Video Set test clips.
+- Speed on a laptop CPU: about 9 s per 720p frame, so a 10 s clip at 5 fps takes about 7–8 minutes.
+- Tracking and per-worker results on real site video have **not been measured yet** (the Site Video Set is not collected).
 
 Note on the key experiment: the track-level live colour stays 🟠 until a worker has 5 clearly visible frames, and those warm-up frames count as disagreeing with the truth. The report shows both label changes and agreement so the trade-off is visible.
 
@@ -617,7 +620,7 @@ The whole project is open: code, annotations, trained models and documentation.
 | Site Video Set annotations | CC BY 4.0 |
 | Site Video Set clips | Each clip's own free licence (recorded in `data/site_video_set/clips.csv`) |
 | Trained weights (trained on SH17) | CC BY-NC-SA 4.0, following SH17's licence |
-| SH17 · Hard Hat Workers | Their own licences; downloaded from the official sources (SH17 by the Colab notebook) |
+| SH17 · Hard Hat Workers | Their own licences; downloaded from the official sources (SH17 by the training notebooks) |
 
 Third-party datasets are downloaded rather than copied into this repository, because they are several gigabytes (GitHub's limit is 100 MB per file) and their licences require attribution.
 
