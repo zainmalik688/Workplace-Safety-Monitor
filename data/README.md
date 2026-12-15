@@ -15,7 +15,7 @@ All class names are mapped to one label set: `worker`, `helmet`, `vest`. The SH1
 
 ## Preparing SH17
 
-SH17 (about 14 GB) is downloaded on Google Colab by [`notebooks/01_train_detector.ipynb`](../notebooks/01_train_detector.ipynb) with `kagglehub`, then [`scripts/prepare_sh17.py`](../scripts/prepare_sh17.py):
+SH17 (about 14 GB) is downloaded on Google Colab by [`notebooks/01_train_detector.ipynb`](../notebooks/01_train_detector.ipynb) with `kagglehub`, or attached directly as an input dataset on Kaggle by [`notebooks/01k_train_detector_kaggle.ipynb`](../notebooks/01k_train_detector_kaggle.ipynb) (used for the final model). Then [`scripts/prepare_sh17.py`](../scripts/prepare_sh17.py):
 
 - keeps SH17's own split (`train_files.txt`, `val_files.txt`);
 - shrinks images to at most 1,333 px on the longest side (Faster R-CNN's own working size);
@@ -25,6 +25,8 @@ SH17 (about 14 GB) is downloaded on Google Colab by [`notebooks/01_train_detecto
 **Why Hard Hat Workers is not used in the first training run:** many people in its images have no `person` box. Training on it would teach the detector that unlabelled workers are background, which would hurt the `worker` class. It can be added later for the `helmet` class only.
 
 ## Site Video Set (created in this project)
+
+**Status:** planned. The clip list template and annotation guide are ready; no clips have been collected or annotated yet.
 
 - **Clips:** free-licence stock footage of construction work (for example Pexels or Pixabay). The licence and source link of every clip are recorded in `site_video_set/clips.csv`. Clips are redistributed only where their licence allows; otherwise the CSV link and a download script fetch them.
 - **Labels per frame:** boxes for worker, helmet and vest; every worker box has a track ID.

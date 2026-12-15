@@ -94,4 +94,4 @@ MyDrive/wsm/site_video_set/
 └── clips.csv
 ```
 
-Then run [`notebooks/02_finetune_and_evaluate.ipynb`](../notebooks/02_finetune_and_evaluate.ipynb) on Colab. Also copy the XML files into `data/site_video_set/annotations/` and `clips.csv` into `data/site_video_set/` in this repository, so the annotations are published openly.
+Then run [`notebooks/02_finetune_and_evaluate.ipynb`](../notebooks/02_finetune_and_evaluate.ipynb) on Colab (or upload the folder as a Kaggle dataset). Also copy the XML files into `data/site_video_set/annotations/` and `clips.csv` into `data/site_video_set/` in this repository, so the annotations are published openly.
