@@ -23,12 +23,9 @@ CONFIG = load_config()
 ICONS = {"green": "🟢", "red": "🔴", "orange": "🟠"}
 
 
-def clock(seconds):
-    return f"{int(seconds // 60):02d}:{int(seconds % 60):02d}"
-
-
 def spans_text(spans):
-    return ", ".join(f"{clock(a)}–{clock(b)}" for a, b in spans) or "—"
+    # Tenths of a second: whole seconds turned short spans into "00:00–00:00".
+    return ", ".join(f"{a:.1f}–{b:.1f} s" for a, b in spans) or "—"
 
 
 @st.cache_resource(show_spinner="Loading the detector…")
@@ -131,7 +128,7 @@ if "result" in st.session_state:
             [{
                 "Worker": f"{ICONS[w['colour']]} ID {w['worker_id']}",
                 "Result": w["outcome"],
-                "Seen": f"{clock(w['first_seen_s'])}–{clock(w['last_seen_s'])}",
+                "Seen": spans_text([(w['first_seen_s'], w['last_seen_s'])]),
                 "No helmet": spans_text(w["helmet_missing"]),
                 "No vest": spans_text(w["vest_missing"]),
                 "Clear frames": w["visible_frames"],
