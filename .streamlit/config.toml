@@ -1,0 +1,10 @@
+# Website colours: solid safety palette (no gradients).
+[theme]
+base = "dark"
+primaryColor = "#FFC72C"              # hi-vis safety yellow
+backgroundColor = "#0F1B2D"           # deep navy
+secondaryBackgroundColor = "#17263D"  # panels and sidebar
+textColor = "#E8EDF4"
+
+[browser]
+gatherUsageStats = false
