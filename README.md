@@ -41,8 +41,10 @@ Developer: **Muhammad Zain Ul Abidin**
 15. [Getting started](#-getting-started)
 16. [Roadmap](#-roadmap)
 17. [Evaluation plan](#-evaluation-plan)
-18. [Open source and licences](#-open-source-and-licences)
-19. [Citation](#-citation)
+18. [Demo on real clips](#-demo-on-real-clips)
+19. [Known limitations](#-known-limitations)
+20. [Open source and licences](#-open-source-and-licences)
+21. [Citation](#-citation)
 
 ---
 
@@ -256,6 +258,9 @@ Each frame gives every worker one of **three states** per item:
 | 👁️ Not visible | The worker is too small (under 60 px tall) or too hidden to judge; this frame is ignored |
 
 A helmet **held in the hand** or lying on the ground is not in the head band, so it does not count. Implemented in [`src/wsm/association.py`](src/wsm/association.py).
+
+> [!WARNING]
+> The fixed bands assume an **upright** worker. A worker who bends over, crouches or is cut off by the frame edge can have the helmet or vest outside the band even though the detector found it. This was seen on a real clip (see [Demo on real clips](#-demo-on-real-clips)).
 
 ---
 
@@ -473,7 +478,10 @@ workplace-safety-monitor/
 ├── 📊 results/                       🟡 sh17_metrics.jsonl (detector scores per epoch); site-clip evaluation not run yet
 ├── 📚 docs/
 │   ├── proposal.pdf                 ✅ revised video-based proposal
-│   └── ANNOTATION.md                ✅ how to collect clips and annotate them in CVAT
+│   ├── ANNOTATION.md                ✅ how to collect clips and annotate them in CVAT
+│   └── screenshots/                 ✅ website results on a real clip
+├── 🎞️ test/
+│   └── README.md                    ✅ 12 trimmed Pexels demo clips: sources and what each shows (videos not committed)
 │
 ├── pyproject.toml                   ✅ package metadata, pytest settings
 ├── requirements.txt                 ✅ dependencies
@@ -607,6 +615,35 @@ Thresholds are tuned on **validation clips only**; test clips are used **once**,
 - Tracking and per-worker results on real site video have **not been measured yet** (the Site Video Set is not collected).
 
 Note on the key experiment: the track-level live colour stays 🟠 until a worker has 5 clearly visible frames, and those warm-up frames count as disagreeing with the truth. The report shows both label changes and agreement so the trade-off is visible.
+
+---
+
+## 🎥 Demo on real clips
+
+Twelve short free clips from Pexels are listed in [`test/README.md`](test/README.md), with what a person sees in each (full PPE, one item missing, or none). They have no labels, so they show how the system behaves; they are **not** an accuracy measurement.
+
+**Clip 04** (three workers, all wearing a helmet and a vest, bending over close to the camera):
+
+| What a person sees | Website result |
+| --- | --- |
+| 3 workers, all with helmet + vest | 0 fully equipped · 2 "missing PPE" (one helmet, one vest) · 1 "verify manually" |
+
+![Result banner and worker cards for clip 04](docs/screenshots/clip04_results.png)
+![Annotated video and per-worker table for clip 04](docs/screenshots/clip04_video_and_table.png)
+![Per-worker timeline for clip 04](docs/screenshots/clip04_timeline.png)
+
+**What went wrong and why:** the detector found every helmet and vest (thin white boxes in the annotated video). The mistakes come from the association step: the workers are bending and partly outside the frame, so their items sit lower in their boxes than the head and torso bands expect. For the front worker about 49 % of the vest was inside the torso band and about 43 % of the helmet inside the head band (measured on the screenshot), just under the 50 % needed. The other clips have not been recorded yet.
+
+---
+
+## ⚠️ Known limitations
+
+- **Pose:** head and torso bands are fixed shares of the worker box and assume an upright worker (see above). Bending or crouching workers can be reported as missing PPE. A pose-aware band (from body keypoints) would fix this.
+- **Thresholds not tuned:** all thresholds in [`configs/default.yaml`](configs/default.yaml) are starting values. They must be tuned on labelled validation clips, which need the Site Video Set; they were deliberately **not** changed to fit the demo clips.
+- **Vests:** the weakest class (AP 0.328 on SH17 validation), so vests are missed more often than helmets.
+- **Speed:** about 9 s per frame on a laptop CPU; real-time use needs a GPU.
+- **ID switches:** a worker who is lost and found again gets a new ID and appears twice.
+- **Caps:** a cloth cap may be mistaken for a helmet.
 
 ---
 
