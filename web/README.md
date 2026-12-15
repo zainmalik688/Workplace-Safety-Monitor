@@ -5,6 +5,7 @@ The project's website is built with Streamlit and opens in the browser. `streaml
 - an overall result banner and animated counters;
 - one animated card per worker: full PPE (helmet drops on, check mark), one item missing (the missing item blinks as a dashed outline), nothing worn (red alarm ring), or verify manually (a magnifier scans);
 - the annotated video with colour-coded worker IDs (green, red, orange);
+- a per-worker table with the times (in tenths of a second) when the helmet or vest was missing;
 - a timeline for each worker showing when PPE was missing.
 
 `ui.py` holds the look: solid safety colours (navy base, hi-vis yellow accent; green, red and amber only for results), the CSS animations and the worker cards. Animations turn off when the computer asks for reduced motion. The colours are also set in `.streamlit/config.toml`.

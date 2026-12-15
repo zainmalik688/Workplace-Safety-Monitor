@@ -26,7 +26,7 @@ SH17 (about 14 GB) is downloaded on Google Colab by [`notebooks/01_train_detecto
 
 ## Site Video Set (created in this project)
 
-**Status:** planned. The clip list template and annotation guide are ready; no clips have been collected or annotated yet.
+**Status:** planned. The clip list template and annotation guide are ready; no clips have been collected or annotated yet. (The 12 unlabelled demo clips in [`test/`](../test/README.md) are separate: they are only for trying the website.)
 
 - **Clips:** free-licence stock footage of construction work (for example Pexels or Pixabay). The licence and source link of every clip are recorded in `site_video_set/clips.csv`. Clips are redistributed only where their licence allows; otherwise the CSV link and a download script fetch them.
 - **Labels per frame:** boxes for worker, helmet and vest; every worker box has a track ID.
