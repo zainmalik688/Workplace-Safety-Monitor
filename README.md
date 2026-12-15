@@ -12,7 +12,7 @@
 ![ByteTrack](https://img.shields.io/badge/Tracker-ByteTrack-1e8072)
 ![OpenCV](https://img.shields.io/badge/OpenCV-video-5C3EE8?logo=opencv&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-website-FF4B4B?logo=streamlit&logoColor=white)
-![Colab](https://img.shields.io/badge/Google_Colab-training-F9AB00?logo=googlecolab&logoColor=black)
+![Kaggle](https://img.shields.io/badge/Kaggle-training-20BEFF?logo=kaggle&logoColor=white)
 ![License](https://img.shields.io/badge/code-MIT-2e8b47)
 
 Computer Vision Project · Department of Artificial Intelligence · Bahria University, Islamabad<br/>
@@ -85,7 +85,7 @@ It does this in four steps:
 ## 📊 Project status
 
 > [!NOTE]
-> The project is **in active development**. This README describes the **complete target system** from the revised proposal, and every part is labelled with its real status. Nothing marked ⬜ has been implemented yet, and **no accuracy figures are claimed**.
+> The detector is **trained** and the website **runs with it**. This README describes the **complete target system** from the revised proposal, and every part is labelled with its real status. The only accuracy figures claimed are the detector scores on the SH17 validation split (below); the Site Video Set has not been collected, so tracking and per-worker scores on real site clips are **not measured yet**.
 
 | Legend | Meaning |
 |:---:|---|
@@ -99,12 +99,12 @@ It does this in four steps:
 | Worker–PPE association | ✅ | `src/wsm/association.py`: head and torso bands, overlap share, each item given to at most one worker; 6 unit tests |
 | Per-worker decision rules | ✅ | `src/wsm/decision.py`: visible frames only, present / missing / unsure shares, green / red / orange, live colour over the last frames; 8 unit tests |
 | Data plan and Site Video Set format | 🟡 | Sources, licences, split rules and the clip list template are written; no clips collected or annotated yet |
-| Dataset download and label conversion | 🟡 | `scripts/prepare_sh17.py` + `src/wsm/labels.py`: SH17 (from Kaggle) → COCO with `worker`, `helmet`, `vest`, images shrunk to 1,333 px; 4 unit tests. Not yet run on the full 14 GB dataset |
-| Faster R-CNN training | 🟡 | `src/wsm/train.py` + `notebooks/01_train_detector.ipynb`: resumable training, per-epoch COCO mAP, best model kept; a 1-epoch run on a tiny generated dataset works on CPU. Not yet trained on SH17 |
+| Dataset download and label conversion | ✅ | `scripts/prepare_sh17.py` + `src/wsm/labels.py`: SH17 (from Kaggle) → COCO with `worker`, `helmet`, `vest`, images shrunk to 1,333 px; 4 unit tests. Run on the full SH17 dataset on Kaggle |
+| Faster R-CNN training | ✅ | `src/wsm/train.py` + `notebooks/01k_train_detector_kaggle.ipynb`: trained 12 epochs on SH17 on a Kaggle T4 GPU (7 h 19 min). SH17 validation split: **mAP 0.502, mAP@0.5 0.731**; AP per class worker 0.670, helmet 0.507, vest 0.328. Scores per epoch in [`results/sh17_metrics.jsonl`](results/sh17_metrics.jsonl) |
 | Site Video Set annotation | 🟡 | Tools ready: step-by-step guide with the CVAT label setup ([`docs/ANNOTATION.md`](docs/ANNOTATION.md)) and `scripts/cvat_to_dataset.py` (CVAT export → sampled frames, COCO boxes and ground-truth tracks); 3 unit tests. No clips collected or annotated yet |
 | ByteTrack integration | ✅ | `src/wsm/tracker.py`: Roboflow `trackers` ByteTrack on worker boxes only, low-score workers kept for its second matching round; covered by the end-to-end video test |
 | Video pipeline (end to end) | ✅ | `src/wsm/pipeline.py`: 5 fps sampling → detection → tracking → association → decision → missing-time spans and an annotated H.264 video; 5 unit tests plus a full run on a generated video with a stand-in detector |
-| Streamlit website | 🟡 | `web/streamlit_app.py`: upload, progress bar, annotated video, per-worker table, timeline; the uploaded file is deleted after analysis. Needs trained weights to analyse real videos |
+| Streamlit website | ✅ | `web/streamlit_app.py` + `web/ui.py`: upload, progress bar, animated result card per worker, annotated video, per-worker table, timeline; the uploaded file is deleted after analysis. Loads the trained `weights/detector.pt` (about 9 s per 720p frame on a laptop CPU) |
 | Evaluation | 🟡 | `src/wsm/evaluation.py` + `scripts/evaluate.py` + `notebooks/02_finetune_and_evaluate.ipynb`: detection mAP, MOTA, IDF1, ID switches, per-worker accuracy and violation precision/recall, frame-level vs track-level comparison, speed, and threshold tuning on validation clips only; 7 unit tests and a full run on generated clips. Not yet run on real clips |
 
 ---
@@ -459,7 +459,8 @@ workplace-safety-monitor/
 │   └── test_evaluation.py           ✅ 7 tests
 │
 ├── 📓 notebooks/
-│   └── 01_train_detector.ipynb      ✅ Colab: download SH17, prepare, smoke test, train, save detector.pt
+│   ├── 01_train_detector.ipynb      ✅ Colab: download SH17, prepare, smoke test, train, save detector.pt
+│   ├── 01k_train_detector_kaggle.ipynb ✅ Kaggle version, used for the final training run
 │   └── 02_finetune_and_evaluate.ipynb ✅ Colab: convert annotations, fine-tune on video, tune on val, test once
 ├── 🛠️ scripts/
 │   ├── prepare_sh17.py              ✅ SH17 → COCO (worker, helmet, vest)
@@ -468,9 +469,10 @@ workplace-safety-monitor/
 │   ├── cvat_to_dataset.py           ✅ CVAT exports → frames, COCO boxes, ground truth
 │   └── evaluate.py                  ✅ all metrics + threshold tuning → results/evaluation_<split>.json
 ├── 🌐 web/
-│   └── streamlit_app.py             🟡 website: upload, annotated video, per-worker table, timeline (needs trained weights)
-├── ⚖️ weights/                       ⬜ detector.pt goes here (not committed)
-├── 📊 results/                       ⬜ evaluation JSON files from Colab (committed)
+│   ├── streamlit_app.py             ✅ website: upload, result cards, annotated video, per-worker table, timeline
+│   └── ui.py                        ✅ colours, animations and worker result cards
+├── ⚖️ weights/                       ✅ detector.pt from the Kaggle run (166 MB, not committed)
+├── 📊 results/                       🟡 sh17_metrics.jsonl (detector scores per epoch); site-clip evaluation not run yet
 ├── 📚 docs/
 │   ├── proposal.pdf                 ✅ revised video-based proposal
 │   └── ANNOTATION.md                ✅ how to collect clips and annotate them in CVAT
@@ -541,13 +543,19 @@ pytest
 streamlit run web/streamlit_app.py     # then open http://localhost:8501
 ```
 
-The website needs trained weights at `weights/detector.pt` (from the Colab notebook below). Without them it opens but asks for the file.
+On Windows with Smart App Control, `streamlit.exe` may be blocked; use `.venv\Scripts\python.exe -m streamlit run web\streamlit_app.py` instead.
+
+The website needs trained weights at `weights/detector.pt` (download `detector.pt` from the Output tab of the Kaggle notebook below). Without them it opens but asks for the file.
 
 ### Analyse a video from the command line
 
 ```bash
 python scripts/analyse_video.py --video site.mp4 --weights weights/detector.pt --out outputs/site
 ```
+
+### Train on Kaggle (used for the final model)
+
+Open [`notebooks/01k_train_detector_kaggle.ipynb`](notebooks/01k_train_detector_kaggle.ipynb) on Kaggle, add the SH17 dataset, select **GPU T4 x2**, and use **Save Version → Save & Run All (Commit)** so it runs on Kaggle's servers even with your laptop off. When it finishes, download `detector.pt` and `metrics.jsonl` (saved here as `results/sh17_metrics.jsonl`) from the version's **Output** tab.
 
 ### Train on Colab
 
@@ -559,8 +567,8 @@ Open [`notebooks/01_train_detector.ipynb`](notebooks/01_train_detector.ipynb) in
 
 ```mermaid
 flowchart LR
-    P1["🟡 Phase 1 · weeks 1–2<br/>Data setup<br/>downloads · label mapping"]
-    P2["🟡 Phase 2 · weeks 3–5<br/>Detector training<br/>Faster R-CNN on Colab"]
+    P1["✅ Phase 1 · weeks 1–2<br/>Data setup<br/>downloads · label mapping"]
+    P2["✅ Phase 2 · weeks 3–5<br/>Detector training<br/>Faster R-CNN on Kaggle"]
     P3["🟡 Phase 3 · weeks 6–7<br/>Site Video Set<br/>collect · annotate in CVAT"]
     P4["🟡 Phase 4 · weeks 8–9<br/>Tracking + association<br/>ByteTrack · head and torso bands"]
     P5["🟡 Phase 5 · weeks 10–11<br/>Temporal decision<br/>per-worker rules · tuning"]
@@ -568,13 +576,15 @@ flowchart LR
     P7["⬜ Phase 7 · week 14<br/>Report + demo"]
     P1 --> P2 --> P3 --> P4 --> P5 --> P6 --> P7
 
+    classDef done fill:#2e8b47,stroke:#14532d,color:#ffffff
     classDef partial fill:#f59e0b,stroke:#92400e,color:#111111
     classDef planned fill:#475569,stroke:#1e293b,color:#ffffff
-    class P1,P2,P3,P4,P5,P6 partial
+    class P1,P2 done
+    class P3,P4,P5,P6 partial
     class P7 planned
 ```
 
-Phases 1–6 are 🟡: all their code, notebooks and the annotation guide are written and tested, but SH17 has not been trained on yet and the Site Video Set clips still have to be collected and annotated, so nothing has been measured. Each phase ends with a working, tested part of the system.
+Phases 1–2 are ✅: SH17 is prepared and the detector is trained (mAP@0.5 0.731 on the SH17 validation split). Phases 3–6 are 🟡: their code, the website and the annotation guide are written and tested, but the Site Video Set clips still have to be collected and annotated, so tracking (MOTA, IDF1) and per-worker accuracy on real site video are not measured yet. Each phase ends with a working, tested part of the system.
 
 ---
 
